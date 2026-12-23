@@ -1,6 +1,6 @@
 # 南邮仙林校园浮雕与纪念 PCB
 
-这里收录了南京邮电大学仙林校区战邮广场图腾柱的 3D 模型，以及四款以校园地标为主题的纪念 PCB。四款 PCB 背面只保留各自的地标图案和名称，正面共用一张仙林校区地图。
+这里收录了南京邮电大学仙林校区战邮广场图腾柱的 3D 模型，以及四款以校园地标为主题的纪念 PCB。
 
 [在 Releases 下载完整工程](https://github.com/liuhuayaxi/njupt-campus-relief/releases/latest) · [查看模型渲染图](previews/totem-render.jpg) · [查看正面地图](previews/pcb-front.png)
 
