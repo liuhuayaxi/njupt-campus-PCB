@@ -2,6 +2,7 @@
 import sys,os,time; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 from plan import *
+from mathutils import Quaternion
 B=15  # frames per beat (120 BPM @30fps)
 DARK=dict(c=(.10,.16,.26),strength=.05)
 def glint(name,loc,tgt,size,sy,e,col=(1,.93,.84)):
@@ -135,20 +136,68 @@ def matchcam():
     h=zb+((755-445)*a)/ppu; v=Vector((math.cos(PHI),-math.sin(PHI),0)); right=Vector((math.sin(PHI),math.cos(PHI),0))
     corner=Vector((.723,-.723,0)); xs=cxs+(299-305)*a; dx=corner.dot(right)-(xs-960)/ppu
     return v*D+right*dx+Vector((0,0,h)),right*dx+Vector((0,0,h)),lens
+def gate(obs):
+    """put a switch behind every material of these objects -> sockets: opacity 0..1, and the height below which the object is gone (with a thin green burn line)"""
+    op=[];cut=[]
+    for m in {s.material for o in obs for s in o.material_slots if s.material}:
+        nt=m.node_tree; out=[x for x in nt.nodes if x.type=='OUTPUT_MATERIAL'][0]; src=out.inputs[0].links[0].from_socket; n=N(nt); a=n('ShaderNodeValue'); z=n('ShaderNodeValue'); a.outputs[0].default_value=1.; z.outputs[0].default_value=-99.
+        d=n.math('SUBTRACT',n('ShaderNodeSeparateXYZ',{0:n('ShaderNodeNewGeometry').outputs['Position']}).outputs[2],z.outputs[0]); direct=n.math('LESS_THAN',n('ShaderNodeLightPath').outputs['Glossy Depth'],.5)
+        burn=n('ShaderNodeEmission',{0:(.10,1.,.30,1),1:n.math('MULTIPLY',direct,n.math('MULTIPLY',3.,n.math('POWER',2.718,n.math('MULTIPLY',n.math('MULTIPLY',d,d),-900.))))}).outputs[0]
+        s=n('ShaderNodeAddShader',{0:src,1:burn}).outputs[0]; k=n.math('MULTIPLY',a.outputs[0],n.math('GREATER_THAN',d,0.)); nt.links.new(n('ShaderNodeMixShader',{0:k,1:n('ShaderNodeBsdfTransparent').outputs[0],2:s}).outputs[0],out.inputs[0]); op.append(a.outputs[0]); cut.append(z.outputs[0])
+    return op,cut
+def outline(ink,q,K_,v0,keep):
+    """filled silhouette of the printed artwork as a flat mesh standing in the x-z plane (totem units, foot of the column at the origin); keep(u,v) picks the part"""
+    import cv2; from mapbox_earcut import triangulate_float64
+    P=np.empty(len(ink.vertices)*3,np.float32); ink.vertices.foreach_get('co',P); M=np.array(q.to_matrix()); P=P.reshape(-1,3)@M.T; u,v=P[:,0]*K_,P[:,2]*K_-v0; s=60.; W,H=1000,1000; X=np.c_[u*s+W/2,H-60-v*s]; im=np.zeros((H,W),np.uint8)
+    for f in ink.polygons:
+        i=list(f.vertices)
+        if keep(u[i].mean(),v[i].mean()): cv2.fillPoly(im,[np.round(X[i]*8).astype(np.int32)],255,cv2.LINE_8,3)
+    im=cv2.morphologyEx(im,cv2.MORPH_CLOSE,np.ones((5,5),np.uint8)); V=[];F=[]
+    for c in cv2.findContours(im,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0]:
+        c=cv2.approxPolyDP(c,.8,True)[:,0].astype(float)
+        if len(c)<4: continue
+        t=triangulate_float64(c,np.array([len(c)],np.uint32)).reshape(-1,3); b=len(V); V+=[((x-W/2)/s,0.,(H-60-y)/s) for x,y in c]; F+=[tuple(int(k)+b for k in q_) for q_ in t]
+    me=bpy.data.meshes.new('cut'); me.from_pydata(V,[],F); me.update(); me.materials.append(simple('cutout',(.1,.1,.1,1),1.)); return me
+def vkey(socks,v,f):
+    for s in socks: s.default_value=v; s.keyframe_insert('default_value',frame=f)
+def hermite(K,f):
+    """K: (frame, values, tangent or None) -> values at f; tangents default to Catmull-Rom"""
+    i=max(j for j,q in enumerate(K[:-1]) if q[0]<=f); a,b=K[i],K[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
+    def tan(j):
+        if K[j][2] is not None: return K[j][2]
+        return [(y-x)/(K[j+1][0]-K[j-1][0]) for x,y in zip(K[j-1][1],K[j+1][1])]
+    return [A*(2*s**3-3*s*s+1)+m*h*(s**3-2*s*s+s)+B_*(3*s*s-2*s**3)+q*h*(s**3-s*s) for A,B_,m,q in zip(a[1],b[1],tan(i),tan(i+1))]
 def shotG(n=RENDER['G']):
-    """one move: from the framing of the printed totem, in to the mottoes, across the reliefs, up to the dove, back to a front view that the laser then sweeps"""
-    c,k,rim=totem_rig(); p0,t0,L0=matchcam(); bg=[x for x in bpy.context.scene.world.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; k.data.size=k.data.size_y=5.
-    th0=math.degrees(math.atan2(p0.y-t0.y,p0.x-t0.x)); lg=math.log
-    def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; d=math.hypot(P[0],P[1])*s; return (math.degrees(math.atan2(P[1],P[0])),lg(d),0.,-LIFT*s,z(T_),z(P),lg(L))
-    K=[(0,(th0,lg((p0-t0).length),t0.x,t0.y,t0.z,p0.z,lg(L0)),0),(70,(-51.,lg(7.1),.72,-.72,4.3,3.1,lg(48)),None),(104,(-43.,lg(6.2),.74,-.70,5.3,4.6,lg(48)),None),(144,(-15.,lg(6.4),.80,.02,2.9,3.0,lg(49)),None),(200,(-56.,lg(9.8),0.,0.,7.7,6.4,lg(50)),None),(255,rel(0),'e')]
-    def at(f):
-        if f>=255: return rel(f-255)
-        i=max(j for j,q in enumerate(K) if q[0]<=f); a,b=K[i],K[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
-        def tan(j): return [0.]*7 if j==0 else [(y-x) for x,y in zip(rel(0),rel(1))] if j==len(K)-1 else [(y-x)/(K[j+1][0]-K[j-1][0]) for x,y in zip(K[j-1][1],K[j+1][1])]
-        m0,m1=tan(i),tan(i+1); return [a[1][c_]*(2*s**3-3*s*s+1)+m0[c_]*h*(s**3-2*s*s+s)+b[1][c_]*(3*s*s-2*s**3)+m1[c_]*h*(s**3-s*s) for c_ in range(7)]
+    """the printed totem turns out to be a shadow: seen straight from above it swells out of the board and stands up, while the lamp sinks at half the
+    angle, so the shadow stays exactly on the print. Then one orbit, always upwards; for AIRN frames the camera flies the path of a real drone clip"""
+    root,obs=totem(); c=camera(); c.data.clip_end=2000; w=world((.62,.70,.80),.75,(.93,.96,1)); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; fl=bowl(); fl.visible_shadow=False; lg=math.log
+    R=Vector((math.sin(PHI),math.cos(PHI),0)); A_=Vector((-math.cos(PHI),math.sin(PHI),0)); art=8.8981/890; zc,zb=6.75,.17; K_=(zc-zb)/(447*art)   # board units -> totem units
+    u0=(299-305)*art*K_-Vector((.723,-.723,0)).dot(R); v0=(445-755)*art*K_-zb; Cb=-R*u0-A_*v0; psi=90-math.degrees(PHI)
+    b=board(back='zhanyou-totem',front=False); up=Vector((0,0,1)); M=Matrix((R,-up,A_)).transposed().to_quaternion(); b.rotation_quaternion=M@orient(540,0); b.scale=(K_,)*3; b.location=Cb-up*(T*K_/2+.012)
+    fold=bpy.data.objects.new('fold',None); flat=bpy.data.objects.new('flat',None); [bpy.context.collection.objects.link(o) for o in(fold,flat)]; fold.rotation_mode='QUATERNION'; flat.parent=fold; flat.rotation_euler=(0,0,math.radians(psi)); root.parent=flat; root.rotation_euler=(0,0,math.radians(-psi)); op,_=gate(obs)
+    # the printed dove was drawn from another side than the column, so its own outline, as a flat cut-out only the lamp can see, throws the dove's shadow
+    dove=[o for o in obs if max((q[2] for q in o.bound_box),default=0)>9 or '信鸽' in o.name]; me=outline(b['ink'].data,orient(540,0),K_,v0,lambda u,v:v>6.35); cut=bpy.data.objects.new('cut',me); bpy.context.collection.objects.link(cut); cut.parent=fold; cut.rotation_euler=(0,0,math.radians(psi)); cut.location=(0,0,0)
+    for a_ in('camera','diffuse','glossy','transmission','volume_scatter'): setattr(cut,'visible_'+a_,False)
+    for o in dove: o.visible_shadow=False
+    bpy.context.scene.cycles.transparent_max_bounces=64
+    LD=300.; sl=bpy.data.lights.new('sun','SPOT'); sl.spot_size=math.radians(6.); sl.spot_blend=.75; sl.shadow_soft_size=1.5; sl.color=(1.,.955,.90); so=bpy.data.objects.new('sun',sl); bpy.context.collection.objects.link(so)
+    k1=area('key',(0,0,1),(0,0,0),5.,0); k2=area('key2',(0,0,1),(0,0,0),5.5,0,(1,.97,.92)); rim=area('rim',(14,4,13),(0,0,6),6,0,(.80,.90,1)); parts=[o for o in b.children]
+    def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; a=Vector((P[0]*s,P[1]*s,z(P)-z(T_))); return [math.degrees(math.atan2(a.y,a.x))+360,math.degrees(math.asin(a.z/a.length)),lg(a.length),0.,-LIFT*s,z(T_),lg(L),0.]
+    def air(k): q=air_pose(k); P=Vector(q[:3]); d=ray(q); D=(P-Vector((0,0,7.2))).length; tg=P+d*D; return [math.degrees(math.atan2(-d.y,-d.x)),math.degrees(math.asin(-d.z)),lg(D),*tg,lg(AIRF*36/1920),math.degrees(q[5])]
+    dif=lambda F,x:[(q-p_)/.5 for p_,q in zip(F(x),F(x+.5))]; at=lambda az,el,d,t,L:[az,el,lg(d),*t,lg(L),0.]
+    K=[(0,at(-math.degrees(PHI),90,DP*K_,Cb-up*(T*K_/2),50),[0.]*8),(64,at(-14,46,31,A_*2.7+up*2.2,48),None),(100,at(13,20,29,A_*1.7+up*4.5,48),None),(140,at(48,8,30,A_*.4+up*5.7,56),None),(AIR0,air(0),dif(air,0)),(AIR0+AIRN-1,air(AIRN-1),dif(air,AIRN-1.5)),(314,at(191,17,35,up*7.0,75),None),(GEND,rel(0),dif(rel,0))]
     for f in range(n):
-        th,ld,x,y,z,cz,ll=at(f); a=math.radians(th); d=math.exp(ld); tg=Vector((x,y,z)); pos=Vector((x+d*math.cos(a),y+d*math.sin(a),cz)); near=1-ease((d-7)/14,1.5); cam_key(c,f+1,pos,tg,math.exp(ll),lerp(16.,3.2,near) if d<40 else 16.,(tg-pos).length)
-        ka=a-math.radians(40+24*near); kp=Vector((13.5*math.cos(ka),13.5*math.sin(ka),lerp(17,13.,near))); key(k,'location',kp,f+1); key(k,'rotation_euler',(Vector((0,0,lerp(5.,z,near)))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(k.data,'energy',lerp(4400,2700,near),f+1); bg.default_value=lerp(.75,.62,near); bg.keyframe_insert('default_value',frame=f+1)
+        v=rel(f-GEND) if f>=GEND else air(f-AIR0) if AIR0<=f<AIR0+AIRN else hermite(K,f); az,el=math.radians(v[0]),math.radians(v[1]); D=math.exp(v[2]); tg=Vector(v[3:6]); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el))); uv=Vector((-math.sin(el)*math.cos(az),-math.sin(el)*math.sin(az),math.cos(el)))
+        cam_key(c,f+1,tg+e*D,tg,math.exp(v[6]),lerp(16.,6.3,ease((f-20)/60)) if f<AIR0 else 11.,(tg+e*D-Vector((0,0,min(tg.z,7.)))).length if f>64 else D,up=uv,roll=v[7])
+        th=90*ease((f-UP0)/(UP1-UP0),1.75); be=math.radians(90-th); dl=lerp(.015,1.,ease((f-UP0+4)/(UP1-UP0)*1.15,1.5)); key(fold,'rotation_quaternion',Q(R,-(90-th)),f+1); key(fold,'location',(0,0,.80*dl*math.sin(be)+.004),f+1); key(flat,'scale',(1,dl,1),f+1); vkey(op,ease((f-4)/16,1.6),f+1)
+        al=math.radians(90-th/2); l=-A_*math.cos(al)+up*math.sin(al); tgt=A_*3.4; key(so,'location',tgt+l*LD,f+1); key(so,'rotation_euler',l.to_track_quat('Z','Y').to_euler(),f+1); o_=ease((f-124)/52,1.6); key(sl,'energy',lerp(85000,270000,ease((f-10)/60,1.5))*(LD/70)**2*(1-o_),f+1)
+        bg.default_value=lerp(lerp(.75,.09,ease((f-6)/52,1.5)),.62,o_); bg.keyframe_insert('default_value',frame=f+1)
+        q=ease((f-272)/64,1.6)
+        for lt,da,pw in((k1,54,2900*o_*(1-q)),(k2,-44,3600*q)): a=az+math.radians(da); kp=Vector((14*math.cos(a),14*math.sin(a),13.5)); key(lt,'location',kp,f+1); key(lt,'rotation_euler',(Vector((0,0,5.6))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(lt.data,'energy',pw,f+1)
+        a=az+math.radians(152); key(rim,'location',(14*math.cos(a),14*math.sin(a),13),f+1); key(rim,'rotation_euler',(Vector((0,0,6))-Vector((14*math.cos(a),14*math.sin(a),13))).to_track_quat('-Z','Y').to_euler(),f+1); key(rim.data,'energy',lerp(900*ease((f-40)/40),3600,o_),f+1)
+        off=f>=AIR0+AIRN//2; key(fl,'location',(0,0,0 if off else -T*K_-.02),f+1)
+        for o in parts+[cut]: key(o,'hide_render',off,f+1)
+        for o in obs: key(o,'hide_render',f<4,f+1)
     return n
 # ---- 3D-printed stands (objects come straight from stands/minimal-stands.blend, mm -> 0.1 unit)
 def stand(names,ref,back,front,portrait,loc=(0,0,0),yaw=0.,x0=0.):
@@ -196,7 +245,7 @@ def curl_peel(L,o,d,front,R,am):
     """L: flat vertices. Everything behind the peel front has left the liner: it rolls up a cylinder of radius R, then runs straight at angle am"""
     u=(L[:,:2]-o)@d; s=np.maximum(0.,front-u); a=np.minimum(s/R,am); ex=np.maximum(0.,s-am*R); X=L.copy(); un=front-R*np.sin(a)-ex*math.cos(am); X[:,:2]+=np.where(s>0,un-u,0.)[:,None]*d; X[:,2]+=R*(1-np.cos(a))+ex*math.sin(am); return X
 def shotS(n=RENDER['S']):
-    """a thin printed sheet. The crest is peeled from one corner, lets go and turns to face us; the others start to tremble, harder and harder, and burst off the sheet all at once"""
+    """a thin printed sheet. The crest is peeled from one corner, lets go and turns to face us; the others start to tremble, harder and harder, burst off the sheet all at once, hang, and fly back to their places; the camera follows them in, onto the crest"""
     global HOOK
     c=camera(); world((.62,.70,.80),.62,(.95,.97,1)); studio(z=-30,back=34); area('key',(-24,-34,30),(0,0,0),14,17000,(1,.98,.95)); st=area('strip',(24,-30,18),(0,0,0),4,5200,(1,.96,.9),26); area('fill',(20,-40,-20),(0,0,0),16,5000,(.88,.94,1))
     nl_=area('near',(-10,-84,16),(0,-58,0),12,1.,(1,.99,.98)); nl_.visible_glossy=False
@@ -211,15 +260,17 @@ def shotS(n=RENDER['S']):
     hero=min(range(len(items)),key=lambda k:np.hypot(items[k]['ce'][0]-26,items[k]['ce'][1]-148)); order=sorted([k for k in range(len(items)) if k!=hero],key=lambda k:items[k]['C'].length); rk={k:i for i,k in enumerate(order)}
     for k,q in enumerate(items):
         th=math.radians(232) if k==hero else rg.choice([math.radians(a) for a in(215,325,232,308)]); q['d']=dd=np.array([math.cos(th),math.sin(th)]); u=q['L'][:,:2]@dd; q['o']=dd*u.min(); q['U']=float(np.ptp(u)); q['uc']=float(-u.min()); q['R']=.42 if k==hero else .30; q['am']=math.radians(84 if k==hero else 66); q['r']=[rg.uniform(-1,1) for _ in range(3)]+[rg.uniform(.85,1.2)]
-        q['t0'],q['t1']=(PEEL0,PEEL1) if k==hero else (BURST-3,BURST+.12*rk[k]); q['w']=[rg.uniform(1.15,1.75),rg.uniform(1.3,1.9),rg.uniform(0,6.3),rg.uniform(0,6.3)]
+        q['t0'],q['t1']=(PEEL0,PEEL1) if k==hero else (BURST-3,BURST+.12*rk[k]); q['tr']=RHERO if k==hero else RETURN+RSTEP*rk[k]; q['w']=[rg.uniform(1.15,1.75),rg.uniform(1.3,1.9),rg.uniform(0,6.3),rg.uniform(0,6.3)]
     def state(k,f):
         """-> peel progress 0..1 while on the liner, then seconds since it let go"""
         q=items[k]
+        if f>=q['tr']: return .24*max(0.,1-(f-q['tr'])/8)**1.5,0.   # back on the liner: the last corner is pressed flat
         if k==hero: return peel(f,q['t0'],q['t1']),max(0.,f-q['t1'])
         s=shake(f,k); return s*(.05+.27*(.5+.5*math.sin(q['w'][0]*f+q['w'][2]))**1.4),max(0.,f-q['t1'])
     def shake(f,k):   # 0..1, starts near the empty crest and spreads outwards while it builds
         d=(items[k]['C']-items[hero]['C']).length; return ease((f-SHAKE0-1.1*d)/(BURST-SHAKE0-1.1*d-2),1.5)**1.2 if f<BURST+4 else 1.
     bend_at=lambda f:1-.75*ease(f/84,1.4)
+    def home(q,f): x=max(0.,min(1.,1-(q['tr']-f)/RFLY)); return ease(x,1.9),ease(x,1.7),x**3.2   # sideways, turning, and last the slap onto the paper
     def H_(f):
         bd=bend_at(f)
         for k,q in enumerate(items):
@@ -227,30 +278,34 @@ def shotS(n=RENDER['S']):
             if t<=0:
                 X=curl_peel(L,q['o'],q['d'],y*(q['U']+q['R']*am*1.02),q['R'],am) if y>0 else L.copy(); wx=X[:,0]+q['C'].x; wy=X[:,1]+q['C'].y; X[:,2]+=(.011*wx**2-.0025*wy**2)*bd
             else:   # free: the roll it was bent into springs back and rings down
-                u=L[:,:2]@q['d']; kp=(.55 if k==hero else .30)/q['sz']*math.exp(-t/16)*math.cos(t*.55)+.10/q['sz']*(1-math.exp(-t/20))*math.sin(f/19+k)+(.5*math.exp(-t/20) if k!=hero else 0)/q['sz']; X=L.copy(); X[:,2]+=kp*u*u*.5
+                u=L[:,:2]@q['d']; kp=(.55 if k==hero else .30)/q['sz']*math.exp(-t/16)*math.cos(t*.55)+.10/q['sz']*(1-math.exp(-t/20))*math.sin(f/19+k)+(.5*math.exp(-t/20) if k!=hero else 0)/q['sz']; X=L.copy(); hb=home(q,f)[1]; wx=X[:,0]+q['C'].x; wy=X[:,1]+q['C'].y; X[:,2]+=kp*u*u*.5*(1-hb)+(.011*wx**2-.0025*wy**2)*bd*hb
             setco(q['obj'],X)
     HOOK=H_
     def off(q):   # rigid pose at the instant the last bit of glue lets go
         am,R=q['am'],q['R']; F=q['U']+R*am*1.02; s=F-q['uc']; un=F-R*math.sin(am)-(s-am*R)*math.cos(am); z=R*(1-math.cos(am))+(s-am*R)*math.sin(am); return Vector((q['d'][0]*(un-q['uc']),q['d'][1]*(un-q['uc']),z)),Vector((-q['d'][1],q['d'][0],0))
     for f in range(n):
         a=eout(f/84,2.4); sway=0.; xs,ys,Ds,yw=sheet_in(f); bz=ease((f-SHAKE0-10)/(BURST-SHAKE0-10),1.6)*(1. if f<=BURST else math.exp(-(f-BURST)/5)); jx,jy,jr=(bz*v for v in(.11*math.sin(f*1.63),.09*math.sin(f*1.87+1),.55*math.sin(f*1.41+2))); key(root,'location',(xs+jx,-(70+4*(1-a))+Ds,ys+jy),f+1); key(root,'rotation_quaternion',R0@Q((0,1,0),yw)@Q((0,0,1),jr),f+1)
-        kb.value=bend_at(f); kb.keyframe_insert('value',frame=f+1); tb=max(0,f-BURST); key(blank,'location',(0,-.0009*tb*tb-34*ease((tb-74)/60,2.),-11*(1-math.exp(-tb/9))-.05*tb),f+1)
+        kb.value=bend_at(f); kb.keyframe_insert('value',frame=f+1); tb=max(0,f-BURST); bk_=1-ease((f-RETURN+30)/28,1.8); key(blank,'location',(0,-.0009*tb*tb*bk_,(-11*(1-math.exp(-tb/9))-.05*tb)*bk_),f+1)
         for k,q in enumerate(items):
             y,t=state(k,f); C=q['C']+Vector((0,0,.012)); r1,r2,r3,sp=q['r']; o=q['obj']
             if t<=0:
                 p=C; qt=Q((0,0,1),0)
-                if k!=hero and f>SHAKE0: s_=shake(f,k); wa,wb,pa,pb=q['w']; p=C+Vector((.10*math.sin(wb*f+pa),.10*math.sin(wa*f+pb),.07+.07*math.sin(wa*f*1.1+pa)))*s_; qt=Q((0,0,1),3.6*s_*math.sin(wa*f+pa))@Q((1,0,0),2.4*s_*math.sin(wb*f+pb))
+                if k!=hero and SHAKE0<f<BURST+4: s_=shake(f,k); wa,wb,pa,pb=q['w']; p=C+Vector((.10*math.sin(wb*f+pa),.10*math.sin(wa*f+pb),.07+.07*math.sin(wa*f*1.1+pa)))*s_; qt=Q((0,0,1),3.6*s_*math.sin(wa*f+pa))@Q((1,0,0),2.4*s_*math.sin(wb*f+pb))
             else:
                 dp,ax=off(q); am=math.degrees(q['am'])
                 if k==hero:
-                    h=ease(t/44,1.7); z=ease((f-386)/94,2.1); p=(C+dp).lerp(Vector((0,0,9.)),h)+Vector((0,0,1.1*math.sin(math.pi*min(1,t/30)))); th=am*(1-ease(t/36,1.8))-9*math.exp(-t/14)*math.sin(t*.42); qt=Q((0,1,0),-11*sway*(1-z))@Q(ax,th); p=p+Vector((0,-.22*z,(70-8.09-9.)*z+.012*max(0,f-480)))
+                    h=ease(t/44,1.7); p=(C+dp).lerp(Vector((0,0,9.)),h)+Vector((0,0,1.1*math.sin(math.pi*min(1,t/30)))); th=am*(1-ease(t/36,1.8))-9*math.exp(-t/14)*math.sin(t*.42); qt=Q(ax,th)
                 else:
                     # thrown off by the burst: fast, then almost weightless, then gone
                     h=1-math.exp(-t/7.5); dr=Vector((q['C'].x,q['C'].y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hov=Vector((q['C'].x*1.95+n0.x*6.,q['C'].y*.72+n0.y*2.7,1.5+4.5*abs(r3))); p=(C+dp*math.exp(-t/4)).lerp(hov,h)+Vector((n0.x*.022,n0.y*.012,.03*sp))*t
-                    go=max(0.,(t-66-rk[k]*.35)/50.)**2.2; p=p+Vector((n0.x*44+r1*7,n0.y*30+r2*6,34*sp))*go; sp_=[0,360,0,-360,360][k%5]; tk=4.5+4*abs(r2); qt=Q((n0.y,-n0.x,0),-8.4*h-70*sp*go)@Q((0,0,1),9*r1*h+.10*r1*t+95*r2*go)@Q((r2,1.,0),6*r3*h+.12*r3*t+80*r1*go-sp_*math.exp(-t/tk))@Q(ax,am*math.exp(-t/5))
+                    sp_=[0,360,0,-360,360][k%5]; tk=4.5+4*abs(r2); qt=Q((n0.y,-n0.x,0),-8.4*h)@Q((0,0,1),9*r1*h+.10*r1*t)@Q((r2,1.,0),6*r3*h+.12*r3*t-sp_*math.exp(-t/tk))@Q(ax,am*math.exp(-t/5))
+                xy,tw,zz=home(q,f)
+                if xy>0: p=Vector((lerp(p.x,C.x,xy),lerp(p.y,C.y,xy),lerp(p.z,C.z,zz)+1.4*math.sin(math.pi*xy)*(1-zz))); qt=qt.slerp(Quaternion() if qt.w>=0 else -Quaternion(),tw)
             key(o,'location',p,f+1); key(o,'rotation_quaternion',qt,f+1)
         C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-46)/62,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.9*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-math.exp(-max(0,f-BURST)/6.5)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-172)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
-        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),lerp((tg-pos).length-.4*z1*(1-z2),max(5.,70-9-(70-8.09-9.)*ease((f-386)/94,2.1)),ease((f-380)/12))); key(nl_.data,'energy',7000*(1-ease((f-18)/40))+3000*ease((f-420)/46),f+1); key(st,'location',(26-44*(.5-.5*math.cos(math.pi*f/180)),-30,18),f+1)
+        if f>352:   # the push in: starts while they are still flying home, ends on the framing the medal opens with
+            E=8.09; d0=-wide.y; e=ease((f-352)/128,1.75); D=d0*(E/d0)**e; w_=(d0-D)/(d0-E); tg=Vector((0,0,0)).lerp(hw+Vector((0,0,.22)),w_); pos=tg+Vector((0,-D+.012*max(0,f-480),0))
+        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),(tg-pos).length-.4*z1*(1-z2)); key(nl_.data,'energy',7000*(1-ease((f-18)/40)),f+1); key(st,'location',(26-44*(.5-.5*math.cos(math.pi*f/180)),-30,18),f+1)
     return n
 # ---- gold medal: mirror field, frosted relief
 CR=2.25
@@ -277,14 +332,19 @@ def coin(name='coin'):
 UP=Q((1,0,0),90)
 def medal_rig(e=1.):
     c=camera(); world((.42,.50,.60),.55,(.95,.97,1)); studio(col=(.30,.36,.43),z=-6,back=26); area('key',(-8,-10,9),(0,0,0),5,1500*e,(1,.97,.93)); s=area('strip',(8,-9,4),(0,0,0),1.2,1100*e,(1,.96,.9),12); area('rim',(6,8,8),(0,0,0),4,900,(.85,.92,1)); area('soft',(-3,-6,11),(0,0,0),6,900*e,(1,.97,.92)); return c,s
+MEDAL=[(0,(.25,-4.9,.27),(0,0,.02),52,8.),(26,(.30,-4.75,.24),(0,0,.03),52,7.),(108,(1.05,-3.35,.75),(-.50,0,1.38),52,3.2),(176,(.5,-14.2,1.5),(0,0,.05),62,6.),(300,(0,-11.36,.0),(0,0,.0),62,7.),(316,(0,-11.30,.0),(0,0,.0),62,7.)]
+def medal_path(f):
+    """camera round the medal standing at the origin -> position, target, lens, f-stop"""
+    W=MEDAL; i=max(j for j,q in enumerate(W[:-1]) if q[0]<=f); a,b=W[i],W[i+1]; h=b[0]-a[0]; u=(f-a[0])/h; T_=[]
+    for v in(1,2,3,4):
+        g=lambda q:Vector(q[v]) if v<3 else Vector((q[v],0,0)); A,B_=g(a),g(b); m0=(g(W[i+1])-g(W[i-1]))/(W[i+1][0]-W[i-1][0])*h if i>0 else A*0; m1=(g(W[i+2])-g(W[i]))/(W[i+2][0]-W[i][0])*h if i+2<len(W) else A*0; T_.append(A*(2*u**3-3*u*u+1)+m0*(u**3-2*u*u+u)+B_*(3*u*u-2*u**3)+m1*(u**3-u*u))
+    return T_[0],T_[1],T_[2].x,T_[3].x
+def medal_rot(f): return Q((0,0,1),180+(540+16.3)*ease((f-104)/190,1.75))@Q((1,0,0),4*math.sin((f-104)/23)*ease((f-104)/30)*(1-ease((f-250)/45)))@UP
 def shotK(n=RENDER['K']):
-    """the printed crest has just turned to gold: raking light, a slow slide over the relief, out to the whole medal turning; ends on the framing of the medal in the line-up"""
-    c,s=medal_rig(.9); o=coin(); W=[(0,(.25,-4.9,.27),(0,0,.02),52,8.),(26,(.30,-4.75,.24),(0,0,.03),52,7.),(108,(1.05,-3.35,.75),(-.50,0,1.38),52,3.2),(176,(.5,-14.2,1.5),(0,0,.05),62,6.),(300,(0,-11.36,.0),(0,0,.0),62,7.),(n,(0,-11.30,.0),(0,0,.0),62,7.)]
+    """the printed crest has just turned to gold: raking light, a slow slide over the relief, out to the whole medal starting to spin. Shot J takes over at frame KJ, with the coin edge-on"""
+    c,s=medal_rig(.9); o=coin()
     for f in range(n):
-        i=max(j for j,q in enumerate(W[:-1]) if q[0]<=f); a,b=W[i],W[i+1]; h=b[0]-a[0]; u=(f-a[0])/h; T_=[]
-        for v in(1,2,3,4):
-            A,B_=(Vector(a[v]),Vector(b[v])) if v<3 else (Vector((a[v],0,0)),Vector((b[v],0,0))); g=lambda q:Vector(q[v]) if v<3 else Vector((q[v],0,0)); m0=(g(W[i+1])-g(W[i-1]))/(W[i+1][0]-W[i-1][0])*h if i>0 else A*0; m1=(g(W[i+2])-g(W[i]))/(W[i+2][0]-W[i][0])*h if i+2<len(W) else A*0; T_.append(A*(2*u**3-3*u*u+1)+m0*(u**3-2*u*u+u)+B_*(3*u*u-2*u**3)+m1*(u**3-u*u))
-        ang=180+(540+16.3-0.)*ease((f-104)/190,1.75); key(o,'rotation_quaternion',Q((0,0,1),ang)@Q((1,0,0),4*math.sin((f-104)/23)*ease((f-104)/30)*(1-ease((f-250)/45)))@UP,f+1); key(s,'location',(9-15*(f/118) if f<118 else -6+15*(.5-.5*math.cos(math.pi*min(1.,(f-118)/182))),lerp(-7.5,-9,ease((f-110)/40)),4),f+1); tg=T_[1]; cam_key(c,f+1,T_[0],tg,T_[2].x,T_[3].x,(tg-T_[0]).length)
+        P,T_,L,fs=medal_path(f); key(o,'rotation_quaternion',medal_rot(f),f+1); key(s,'location',(9-15*(f/118) if f<118 else -6+15*(.5-.5*math.cos(math.pi*min(1.,(f-118)/182))),lerp(-7.5,-9,ease((f-110)/40)),4),f+1); cam_key(c,f+1,P,T_,L,fs,(T_-P).length)
     return n
 def shotKP(n=1):
     """still for the README: both sides"""
@@ -300,8 +360,9 @@ def crystal(loc=(0,0,0),yaw=0.,rad=.0042,em=.10,alb=.97):
     g=bpy.data.materials.get('k9')
     if not g:
         g=bpy.data.materials.new('k9'); n=N(nodes(g)); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeBsdfGlass',{'Color':(1,1,1,1),'Roughness':0.,'IOR':1.517}).outputs[0]})
-        d=bpy.data.materials.new('dots'); n=N(nodes(d)); b=n('ShaderNodeAttribute',attribute_name='bright').outputs['Fac']; lv=n('ShaderNodeValue'); lv.name='lv'; lv.outputs[0].default_value=em
-        n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfDiffuse',{0:(alb,alb,alb,1)}).outputs[0],1:n('ShaderNodeEmission',{0:(1,1,1,1),1:n.math('MULTIPLY',b,lv.outputs[0])}).outputs[0]}).outputs[0]}); d.cycles.emission_sampling='NONE'
+        d=bpy.data.materials.new('dots'); n=N(nodes(d)); b=n('ShaderNodeAttribute',attribute_name='bright').outputs['Fac']; lv=n('ShaderNodeValue'); lv.name='lv'; lv.outputs[0].default_value=em; lz=n('ShaderNodeValue'); lz.name='lz'; lz.outputs[0].default_value=-99.
+        h=n.math('SUBTRACT',n('ShaderNodeSeparateXYZ',{0:n('ShaderNodeNewGeometry').outputs['Position']}).outputs[2],lz.outputs[0]); hot=n.math('MULTIPLY',n.math('LESS_THAN',n('ShaderNodeLightPath').outputs['Glossy Depth'],.5),n.math('POWER',2.718,n.math('MULTIPLY',n.math('MULTIPLY',h,h),-110.)))
+        n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfDiffuse',{0:(alb,alb,alb,1)}).outputs[0],1:n('ShaderNodeEmission',{0:(1,1,1,1),1:n.math('MULTIPLY',b,lv.outputs[0])}).outputs[0]}).outputs[0],1:n('ShaderNodeEmission',{0:(.12,1.,.34,1),1:n.math('MULTIPLY',hot,1.6)}).outputs[0]}).outputs[0]}); d.cycles.emission_sampling='NONE'
     c=rbox('cube',10,10,10,.13,g,1); c.location=(loc[0],loc[1],loc[2]+5.005); c.rotation_euler=(0,0,math.radians(yaw)); c.visible_shadow=False   # no caustics: a shadow-casting block would keep every lamp off the engraving
     P=np.load(BUILD+'crystal/points.npy')/10.-np.array([5,5,0],np.float32); rg=np.random.default_rng(8); pc=bpy.data.pointclouds.new('cloud'); pc.resize(len(P)); pc.attributes['position'].data.foreach_set('vector',P.astype(np.float32).ravel())
     s=np.exp(rg.normal(0,.34,len(P))); at=pc.attributes.get('radius') or pc.attributes.new('radius','FLOAT','POINT'); at.data.foreach_set('value',(rad*s).astype(np.float32)); bt=pc.attributes.new('bright','FLOAT','POINT'); bt.data.foreach_set('value',(.5+rg.random(len(P))**4*5).astype(np.float32)); pc.materials.append(bpy.data.materials['dots'])
@@ -311,53 +372,84 @@ def softcard(name,loc,to,sx,sy,col,e,cam=False):
     me=bpy.data.meshes.new(name); me.from_pydata([(-sx/2,-sy/2,0),(sx/2,-sy/2,0),(sx/2,sy/2,0),(-sx/2,sy/2,0)],[],[(0,1,2,3)]); o=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(to)-Vector(loc)).to_track_quat('Z','Y').to_euler(); o.visible_diffuse=False; o.visible_shadow=False; o.visible_camera=cam
     m=bpy.data.materials.new(name); n=N(nodes(m)); q=n('ShaderNodeSeparateXYZ',{0:n('ShaderNodeTexCoord').outputs['Object']}).outputs; fx=n.ramp(n.math('ABSOLUTE',n.math('DIVIDE',q[0],sx/2)),1.,.25); fy=n.ramp(n.math('ABSOLUTE',n.math('DIVIDE',q[1],sy/2)),1.,.20); v=n('ShaderNodeValue'); v.outputs[0].default_value=e
     n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfTransparent').outputs[0],1:n('ShaderNodeEmission',{0:(*col,1),1:n.math('MULTIPLY',v.outputs[0],n.math('MULTIPLY',fx,fy))}).outputs[0]}).outputs[0]}); m.cycles.emission_sampling='NONE'; me.materials.append(m); return v.outputs[0],e
+def fall(f,land,H=17.,T=17):   # height above the slot: free fall, two small bounces
+    t=f-land
+    if t<0: return H*(1-max(0.,1+t/T)**2)
+    return .55*abs(math.sin(math.pi*t/7))*math.exp(-t/4.2) if t<21 else 0.
 def shotL(n=RENDER['L']):
-    """a green laser builds the totem from the deepest layer up; soft lamps fade up around the block on its dark table, the camera walks round it, and the room lights come on as it moves and on to the three stands on the same table, which turn once together"""
+    """a green laser builds the totem from the deepest layer up; soft lamps fade up around the block on its dark table, the camera walks round it, and the room lights come on as it moves and on to the three stands on the same table: the boards drop in, the left one is assembled, then they turn once together"""
     global HOOK
     glass_ok(); c=camera(); w=world((.66,.74,.83),.05,(.96,.98,1)); cy=studio(col=(.47,.54,.61),z=0,back=45); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; X=CUBE_X; hide=lambda a:(setattr(a,'visible_transmission',False),setattr(a,'visible_glossy',False),a)[2]
     fm=bpy.data.materials.new('table'); nn=N(nodes(fm)); dk=nn('ShaderNodeValue'); dk=dk.outputs[0]; nn('ShaderNodeOutputMaterial',{0:nn('ShaderNodeBsdfPrincipled',{'Base Color':nn.mix(dk,(.47,.54,.61,1),(.17,.165,.16,1)),'Roughness':nn.fmix(dk,.9,.55),'Specular IOR Level':nn.fmix(dk,.1,.0)}).outputs[0]}); cy.data.materials.clear(); cy.data.materials.append(fm)
-    dark=[hide(area('key',(X-14,-10,16),(X,0,5),6,420,(.9,.95,1))),hide(area('rim',(X+12,12,10),(X,0,5),5,900,(.75,.87,1)))]
+    dark=[hide(area('key',(X-13,-12,15),(X,0,5),6,1500,(1,.97,.93))),hide(area('rim',(X+12,12,10),(X,0,5),5,1900,(.75,.87,1)))]
     lamp=[hide(area('ck',(X-13,-15,19),(X,0,4),6,3600,(1,.985,.96))),hide(area('cr',(X+15,9,13),(X,0,5),5,1700,(.93,.97,1)))]
     card=[softcard('cl',(X-24,1,8),(X,0,5),44,26,(1.,.93,.86),1.5),softcard('cr2',(X+24,4,8),(X,0,5),40,26,(1.,.955,.93),1.35),softcard('cbl',(X-26,30,9),(X,0,5),30,24,(.90,.94,1.),.75),softcard('cbr',(X+27,28,9),(X,0,5),30,24,(1.,.95,.90),.85),softcard('ct',(X-3,2,27),(X,0,5),20,16,(1.,.98,.95),1.25),softcard('cf',(X+13,-30,12),(X,0,5),10,16,(1.,.97,.93),1.0),
           softcard('b0',(X,43.8,20),(X,0,20),150,33,(.86,.88,.92),.17,True),softcard('b1',(X-21,41,9.5),(X-14,0,8),46,7,(1.,.93,.84),.50,True),softcard('b2',(X+20,42,12.5),(X+14,0,9),38,5,(.84,.92,1.),.42,True),softcard('b3',(X+3,43,20),(X,0,14),50,9,(.62,.72,.86),.16,True)]
     day=[area('key',(-13,-15,17),(0,0,4),7,3600,(1,.98,.95)),area('strip',(10,-12,9),(0,0,5),1.6,1300,(1,.95,.88),10),area('drim',(9,12,13),(0,0,5),6,1500,(.86,.93,1)),hide(area('wall',(X+14,16,26),(X+14,46,8),26,6200,(.96,.98,1)))]; cl_=hide(area('sheetlight',(-9,-60,24),(.2,-38,6),12,1.,(1,1,1)))
-    cube,cl,P=crystal((X,0,0)); M=len(P); beam=emis('beam',(.05,1.,.22,1),7.); beam.cycles.emission_sampling='NONE'; me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); bo.location=(X,0,0); me.materials.append(beam); em=bpy.data.materials['dots'].node_tree.nodes['lv'].outputs[0]
-    gl=bpy.data.lights.new('gl','POINT'); gl.color=(.1,1,.3); gl.shadow_soft_size=.3; go=bpy.data.objects.new('gl',gl); bpy.context.collection.objects.link(go); go.visible_glossy=False; go.visible_transmission=False
+    cube,cl,P=crystal((X,0,0)); M=len(P); dn=bpy.data.materials['dots'].node_tree.nodes; em=dn['lv'].outputs[0]; lz=dn['lz'].outputs[0]
+    st_,so_=totem(.8); st_.location=(X,0,1.005); _,cut=gate(so_); bpy.context.scene.cycles.transparent_max_bounces=64; only=bpy.data.collections.new('stone'); [only.objects.link(o) for o in so_]; sk=hide(area('stone',(X-9,-15,12),(X,0,5),5,3000,(1,.98,.95))); sr=hide(area('stone2',(X+13,3,11),(X,0,6),4,1500,(.80,.90,1)))
+    for o in(sk,sr): o.light_linking.receiver_collection=only
+    # the stone totem stands inside the block; the laser takes it away from below
+    bm=bpy.data.materials.new('beam'); nb=N(nodes(bm)); nb('ShaderNodeOutputMaterial',{0:nb('ShaderNodeAddShader',{0:nb('ShaderNodeBsdfTransparent').outputs[0],1:nb('ShaderNodeEmission',{0:(.05,1.,.24,1),1:nb.math('MULTIPLY',nb.math('LESS_THAN',nb('ShaderNodeLightPath').outputs['Glossy Depth'],.5),1.5)}).outputs[0]}).outputs[0]}); bm.cycles.emission_sampling='NONE'
+    me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); bo.location=(X,0,0); bo.visible_diffuse=False; bo.visible_glossy=False; bo.visible_shadow=False; me.materials.append(bm)
     def H_(f):
-        k=int(np.searchsorted(P[:,2],laser_z(f))) if f<LASER1 else M; Y=P.copy(); Y[k:]=(0,0,-60); cl.data.attributes['position'].data.foreach_set('vector',Y.ravel()); cl.data.update_tag(); me.clear_geometry(); on=LASER0<=f<LASER1; gl.energy=9. if on else 0.
-        if on:
-            rg=np.random.default_rng(f); ii=np.clip(k-rng_i(rg,k),0,M-1); V=[];Fc=[]
-            for q in P[ii]: a=np.array([q[0]*.25,q[1]*.25,26.]); b=len(V); V+=[tuple(a+(d*.05,0,0)) for d in(-1,1)]+[tuple(q+(d*.011,0,0)) for d in(1,-1)]; Fc.append((b,b+1,b+2,b+3))
-            me.from_pydata(V,[],Fc); go.location=(X+P[ii[0]][0],P[ii[0]][1],P[ii[0]][2]+.2)
+        on=LASER0<=f<LASER1; k=0 if f<LASER0 else int(np.searchsorted(P[:,2],laser_z(f))) if on else M; Y=P.copy(); Y[k:]=(0,0,-60); cl.data.attributes['position'].data.foreach_set('vector',Y.ravel()); cl.data.update_tag(); me.clear_geometry()
+        if on and k>40:
+            rg=np.random.default_rng(f); ii=np.clip(k-rg.integers(0,1500,5),0,M-1); V=[];Fc=[]
+            for q in P[ii]: a=np.array([q[0]*.55,q[1]*.55,30.]); b=len(V); V+=[tuple(a+(d*.030,0,0)) for d in(-1,1)]+[tuple(q+(d*.008,0,0)) for d in(1,-1)]; Fc.append((b,b+1,b+2,b+3))
+            me.from_pydata(V,[],Fc)
         me.update()
     HOOK=H_
-    S=[stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-12.2,0,0)),stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0,0)),stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(12.4,0,0))]
+    S=[stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-12.2,0,0)),stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0,0)),stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(12.4,0,0))]; bq=[q[2].rotation_quaternion.copy() for q in S]; f0_=S[0][1][0].location.copy()
     sh,Pn=sheetmesh('sheet',0,0,176,250,print_mat('sheet','lines.jpg'),60); Pn[:,2]=.011*Pn[:,0]**2-.0025*Pn[:,1]**2; setco(sh,Pn); sh.rotation_mode='QUATERNION'; E0=[[(a,a.data.energy) for a in s_] for s_ in(dark,lamp,day)]
     for f in range(n):
-        q=ease((f-84)/38,1.6); u=ease((f-146)/110,1.65); w_=ease((f-150)/62,1.6); bg.default_value=lerp(lerp(.04,.20,q),.42,w_); bg.keyframe_insert('default_value',frame=f+1); em.default_value=lerp(.30,.14,q); em.keyframe_insert('default_value',frame=f+1); dk.default_value=1-w_; dk.keyframe_insert('default_value',frame=f+1)
-        for (a,e),g in [(t_,1-.8*q) for t_ in E0[0]]+[(t_,q*(1-.35*w_)) for t_ in E0[1]]+[(t_,w_) for t_ in E0[2]]: key(a.data,'energy',e*g,f+1)
-        for v_,e in card: v_.default_value=e*q*(1-.75*w_); v_.keyframe_insert('default_value',frame=f+1)
+        q=ease((f-84)/38,1.6); u=ease((f-146)/110,1.65); w_=ease((f-150)/62,1.6); vkey(cut,-99. if f<LASER0 else laser_z(f)+.005 if f<LASER1 else 99.,f+1); vkey([lz],laser_z(f)+.005 if LASER0<=f<LASER1 else -99.,f+1)
+        bg.default_value=lerp(lerp(.12,.20,q),.42,w_); bg.keyframe_insert('default_value',frame=f+1); em.default_value=lerp(.30,.14,q); em.keyframe_insert('default_value',frame=f+1); dk.default_value=1-w_; dk.keyframe_insert('default_value',frame=f+1)
+        for (a,e),g in [(t_,(1.-.45*ease((f-6)/20))*(1-.9*q)) for t_ in E0[0]]+[(t_,q*(1-.35*w_)) for t_ in E0[1]]+[(t_,w_) for t_ in E0[2]]: key(a.data,'energy',e*g,f+1)
+        for v_,e in card: v_.default_value=e*max(.42*ease((f+4)/12),q)*(1-.75*w_); v_.keyframe_insert('default_value',frame=f+1)
         Pc,Tc,L=crystal_cam(f); a0,b0=Vector(Pc)+Vector((X,0,0)),Vector(Tc)+Vector((X,0,0)); t=min(1.,(f-180)/240); e=eout(max(0,t),1.5); a1,b1=lerp((-3.2,-57,11.2),(.2,-53.5,10.2),e),Vector((.2,0,4.7)); pos=a0.lerp(a1,u); tg=b0.lerp(b1,u); cam_key(c,f+1,pos,tg,lerp(L,55,u),lerp(16.,9.,u),(tg-pos).length)
         key(cl_.data,'energy',9000*ease((f-386)/16),f+1)
-        for i,(r_,*_) in enumerate(S): aa=ease((f-212-4*i)/190,1.4); key(r_,'rotation_euler',(0,0,math.radians(-9+360*aa)),f+1)
+        for i,(r_,pt,b_,ct,up_,ln) in enumerate(S):
+            aa=ease((f-264-4*i)/140,1.4); t_=f-LAND[i]; jolt=.9*math.exp(-t_/5)*math.sin(t_*1.25) if t_>=0 else 0.
+            if i==0 and f>=CLICK: jolt+=.7*math.exp(-(f-CLICK)/4)*math.sin((f-CLICK)*1.4)
+            key(r_,'rotation_euler',(math.radians(jolt),0,math.radians(-9+360*aa)),f+1)
+            h=fall(f,LAND[i]); en=max(0.,(h-2.2)/14.8)**.8; sg=(1,-1,1)[i]; key(b_,'location',ct+up_*h+Vector((sg*1.6*en,-1.1*en,0)),f+1); key(b_,'rotation_quaternion',Q((0,0,1),sg*38*en)@Q((0,1,0),sg*21*en)@Q((1,0,0),-16*en)@bq[i],f+1)
+            if i==0:   # the left one is put together: foot, board, then the frame comes down over it
+                g_=17. if f<228 else 17-6.6*eout((f-228)/12,2.4) if f<243 else 10.4*(1-((f-243)/(CLICK-243))**1.9) if f<CLICK else .10*math.exp(-(f-CLICK)/2.5)*abs(math.sin((f-CLICK)*1.1)); key(pt[0],'location',f0_+up_*g_,f+1)
         x,y,D,yaw=sheet_in(f-420); D*=1.1; m=c.rotation_quaternion.to_matrix() if False else Matrix(((tg-pos).normalized().cross(Vector((0,0,1))).normalized(),(tg-pos).normalized().cross(Vector((0,0,1))).normalized().cross((tg-pos).normalized()),-(tg-pos).normalized())).transposed(); key(sh,'location',pos+m@Vector((x*1.0 if f>=394 else 80,y,-D)),f+1); key(sh,'rotation_quaternion',m.to_quaternion()@Q((0,1,0),yaw),f+1)
     return n
-def rng_i(rg,k): return rg.integers(0,2600,7)
-def shotJ(n=660):
-    """a slow tour past every piece, then the whole line-up. True relative scale: totem, crystal, all four boards and the shared front, stands, stickers, medals"""
-    glass_ok(); root,obs=totem(2.); c=camera(); c.data.clip_end=2000; world((.62,.70,.80),.75,(.95,.97,1)); bowl()
-    area('key',(-26,-32,38),(2,0,7),13,36000,(1,.97,.92)); area('rim',(36,8,30),(2,4,8),12,15000,(.82,.91,1)); area('front',(8,-46,18),(2,0,4),13,8000,(1,.98,.96))
-    root.location=(.6,11.,0); rz=9.4; r=rbox('riser',23.,9.,rz,.25,simple('riser',(.060,.072,.088,1),.55,spec=.3)); r.location=(15.2,7.6,rz/2)
-    stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-15.8,1.6,0),13); stand(*FLOAT_L,'xianlin-library',False,False,(-5.6,.2,0),7)
-    stand(*LINE_L,'xianlin-sanhao-pavilion',False,False,(9.4,7.2,rz),-6); stand(['半框托架.001','圆盘.001'],'PCB · 展示参考.004','zhanyou-totem',True,True,(21.2,7.4,rz),-12); stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-south-gate',False,False,(8.0,-1.0,0),-5)
-    crystal((20.4,-1.6,0),-24,.0050,.07,.74)
-    o,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','sheet.jpg'),80); P2=P.copy(); P2[:,2]=-.028*P[:,0]**2; setco(o,P2); o.rotation_euler=(math.radians(83),0,math.radians(9)); o.location=(-11.4,13.5,12.45)
-    for x,y,yaw,bk in((-10.6,-6.2,10,0),(.9,-7.2,-3,180)): m=coin('coin%d'%bk); m.location=(x,y,CR+.02); m.rotation_quaternion=Q((0,0,1),yaw)@Q((1,0,0),-7)@Q((0,0,1),bk)@UP
-    G=[((-10.6,-6.2,2.27),(-11.6,-15.2,3.38),50),((-15.8,1.6,5.3),(-18.5,-15.5,7.2),50),((-11.4,13.3,15.6),(-13.5,-13,17.),34),((-5.6,.2,6.2),(-4.6,-18.5,7.6),50),((.6,10.6,14.2),(-3.5,-14.5,10.5),50),((.9,-7.2,2.3),(1.9,-16.2,3.4),50),((8.,-1.,3.9),(7.2,-18.5,5.8),50),((20.4,-1.6,5.),(17.5,-19.5,7.8),50),((21.2,7.4,15.4),(19.6,-11.,17.2),50),((9.4,7.2,13.3),(8.6,-12.5,14.8),50)]
-    m=540; seg=m/(len(G)-.45)
+def shotJ(n=RENDER['J']):
+    """the spinning medal slows down and stops alone on the table; the camera draws back in one move while everything else glides in around it, a pair on every beat,
+    and holds on the whole family: pyramid on dark plinths, the totem at the top, nothing in front of anything else. True relative scale"""
+    glass_ok(); c=camera(); c.data.clip_end=2000; w=world((.42,.50,.60),.55,(.95,.97,1)); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; bowl(col=(.150,.185,.23),R=150)
+    ng=lambda a:(setattr(a,'visible_glossy',False),a)[1]
+    ng(area('key',(-34,-44,46),(0,2,10),17,58000,(1,.97,.92))); area('rimL',(-46,34,34),(0,6,12),16,24000,(.80,.90,1)); area('rimR',(46,34,34),(0,6,12),16,24000,(.84,.92,1)); ng(area('front',(10,-60,16),(0,0,9),16,9000,(1,.98,.96)))
+    softcard('mc1',(8,-42,7),(0,-9,3),96,34,(1.,.97,.92),1.2); softcard('mc2',(-34,-26,9),(0,-9,3),30,24,(.95,.97,1.),.85)   # the medals mirror these: soft edges, so nothing jumps while they turn
+    pl=simple('riser',(.060,.072,.088,1),.55,spec=.3)
+    def group(name,objs,start,land,dur=30):   # everything in the group glides from start to its place, touching down at frame land
+        g=bpy.data.objects.new(name,None); bpy.context.collection.objects.link(g)
+        for o in objs: o.parent=g
+        return g,Vector(start),land,dur
+    def box(x,y,sx,sy,h): o=rbox('riser',sx,sy,h,.3,pl); o.location=(x,y,h/2); return o
+    sh,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','sheet.jpg'),80); P2=P.copy(); P2[:,2]=-.022*P[:,0]**2; setco(sh,P2); sh.rotation_euler=(math.radians(83),0,math.radians(7)); sh.location=(-15.8,10.6,8+12.45)
+    root,_=totem(2.); root.location=(0,10.5,17.); cx=crystal((15.8,9.5,12.),-24,.0050,.07,.74)[:2]
+    front=stand(['半框托架.001','圆盘.001'],'PCB · 展示参考.004','zhanyou-totem',True,True,(10.6,-1.,0),-7)[0]; tot=stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-10.6,-1.,0),7)[0]
+    pav=stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0.,0),0)[0]; lib=stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(-21.6,-3.2,0),12)[0]; gate_=stand(*LINE_L,'xianlin-south-gate',False,False,(21.6,-3.2,0),-12)[0]
+    md=[]
+    for x,yaw,bk in((-5.5,8,0),(5.5,-8,180)): m=coin('coin%d'%bk); m.location=(x,-9.,CR+.02); m.rotation_quaternion=Q((0,0,1),yaw)@Q((1,0,0),-7)@Q((0,0,1),bk)@UP; md.append(m)
+    m0,m1=md; fr_=Q((0,0,1),8)@Q((1,0,0),-7)@Q((0,0,1),-16.3); lc=m0.location.copy()   # the frame shot K was filmed in, laid onto the medal's place in the line-up
+    G=[group('g1',[pav],(0,34,0),138),group('g2',[tot],(-34,8,0),153),group('g3',[front],(34,8,0),153),group('g4',[lib],(-46,-2,0),168),group('g5',[gate_],(46,-2,0),168),group('g6',[root,box(0,10.5,8.4,8.4,17.)],(0,60,0),183,38),group('g7',[sh,box(-15.8,10.2,20.5,7.,8.)],(-26,60,0),198,38),group('g8',[*cx,box(15.8,9.5,13.4,13.4,12.)],(26,60,0),198,38)]
+    softcard('cl',(-4,-8,24),(15.6,9.5,16),16,18,(1.,.95,.90),1.1); softcard('cr2',(36,2,20),(15.6,9.5,16),20,22,(.93,.96,1.),1.2); softcard('ct',(15.6,8,40),(15.6,9.5,16),18,14,(1.,.98,.95),1.1); q_=m1.rotation_quaternion.copy(); l1=m1.location.copy()
+    P0,T0,L0,F0=medal_path(KJ+PRE); t0=lc+fr_@T0; p0=t0+(fr_@(P0-T0))*(50/L0); d0=(p0-t0).length; e0=(p0-t0).normalized(); az0=math.atan2(e0.y,e0.x); el0=math.asin(e0.z)
     for f in range(n):
-        u=dwell(min(max(0.,f-10)/seg*(1+10/m),len(G)-1.),.135); tg=cr([g[0] for g in G],u); ps=cr([g[1] for g in G],u); L=cr([(g[2],0,0) for g in G],u).x; v=ease((f-(m-28))/100,2.1); e,az=math.radians(13.5),math.radians(-1-3*(1-v)); w=(2.9,0,11.1); wp=Vector((w[0]+82.5*math.sin(az)*math.cos(e),w[1]-82.5*math.cos(az)*math.cos(e),w[2]+82.5*math.sin(e)))
-        cam_key(c,f+1,ps.lerp(wp,v),tg.lerp(Vector(w),v),lerp(L,56,v),lerp(5.6,16,v),tg.lerp(Vector((2,2,8)),v))
+        if f<=PRE: key(m0,'rotation_quaternion',fr_@medal_rot(KJ+f),f+1)
+        s=max(0.,min(1.,(f-92)/31)); r_=(1-s)**2.2*7.6; key(m1,'rotation_quaternion',Q((0,0,1),0)@q_@Q((0,1,0),0) if s>=1 else Q((0,0,1),-8)@Q((1,0,0),-7*s)@Q((0,1,0),math.degrees(-r_*2./CR))@Q((0,0,1),180)@UP,f+1); key(m1,'location',l1+Vector((r_*4.6,0,0)),f+1)   # the second medal rolls in on its edge
+        for g,st,ld,du in G: x=max(0.,min(1.,(f-ld+du)/du)); e=1-(1-x)**2.6; key(g,'location',st*(1-e) if f<ld else (0,0,0),f+1); [key(o,'hide_render',x<=0,f+1) for o in g.children_recursive]
+        bg.default_value=lerp(.55,.24,ease((f-100)/100,1.6)); bg.keyframe_insert('default_value',frame=f+1)
+        if f<96:
+            P,T_,Lz,fs=medal_path(KJ+f); q=ease(f/PRE,1.6); Ln=lerp(Lz,50,q); tg=lc+fr_@T_; pos=tg+(fr_@(P-T_))*(Ln/Lz); cam_key(c,f+1,pos,tg,Ln,lerp(fs,6.,q),(tg-pos).length,up=(fr_@Vector((0,0,1))).lerp(Vector((0,0,1)),q)); continue
+        P,T_,Lz,fs=medal_path(KJ+min(f,PRE)); tg0=lc+fr_@T_; dv=(fr_@(P-T_))*(50/Lz); q0=ease(f/PRE,1.6); u=ease((f-96)/138,1.75); a1=math.radians(-90-3.5+7.*ease((f-150)/250,1.25)); d1=133-6.*ease((f-200)/220,1.3); D=dv.length*(d1/dv.length)**u; ez=dv.normalized(); az=lerp(math.atan2(ez.y,ez.x),a1,u); el=lerp(math.asin(ez.z),math.radians(6.),u); w1=min(1.,(D-dv.length)/(d1-dv.length)); tg=tg0.lerp(Vector((0,2.,18.3)),w1**.8); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el)))
+        cam_key(c,f+1,tg+e*D,tg,lerp(50,60,u),lerp(6.,22.,u),D,up=(fr_@Vector((0,0,1))).lerp(Vector((0,0,1)),max(q0,u)))
     return n
 if __name__=='__main__':
     a=sys.argv[sys.argv.index('--')+1:]; name=a[0]; opt=dict(zip(a[1::2],a[2::2])); s=reset()

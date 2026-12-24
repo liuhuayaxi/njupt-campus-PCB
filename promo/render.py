@@ -9,9 +9,8 @@ if '--fps1' in A:
     for f in range(15,N,30):
         s,a,b=next(x for x in SEG if x[1]<=f<x[2]); k=f-a
         if s=='M6' and k>=72: want('B',min(107,k-72))
-        elif s=='F': want('G',0); want('E',239)
         elif s=='B': want('B',k+LOCK)
-        elif s[0]!='M': want(s,min(k,LEN[s]-1)); s=='L' and k<LASER1+14 and want('G',255+k)
+        elif s[0]!='M': want(s,min(k,LEN[s]-1)); s=='L' and k<GLASS and want('G',GEND+k)
 elif '--draft' in A:   # motion check: python render.py --draft B:0-1128,S:0-480 --step 2 --scale 50 --spp 6 --out draft
     for d in opt('--draft','').split(','): s,g=d.split(':'); a,b=map(int,g.split('-')); need.setdefault(s,set()).update(range(a,b,int(opt('--step','2'))))
 else: need={s:range(n) for s,n in RENDER.items()}

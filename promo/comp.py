@@ -8,7 +8,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.environ.get('PROMO_BUI
 W,H=1920,1080; N=TOTAL
 INK=(14,23,33); WHT=(255,255,255); GOLD=(236,182,92); RED=(240,52,34); PANEL=(15,25,36); PW=730
 def font(w):
-    c={'H':[os.path.join(BUILD,'heavy.otf'),'~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':['~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc']}[w]
+    c={'H':[os.path.join(BUILD,'heavy.otf'),'~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':[os.path.join(BUILD,'medium.otf'),'~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc']}[w]
     for p in c:
         p=os.path.expanduser(p)
         if os.path.exists(p): return skia.Typeface.MakeFromFile(p,2 if p.endswith('ttc') else 0)
@@ -29,13 +29,14 @@ def text(c,s,x,y,size,w,col,f,a,b,delay=0,shadow=0):
     c.drawString(s,x,y+(1-e)*size*1.25,ft,p); c.restore()
 X=112
 def captions(c,f):
-    """no captions anywhere except the repository name at the very end (place names are real letters in the 3D scene)"""
+    """no captions anywhere except the repository name and its address at the very end (place names are real letters in the 3D scene)"""
     o=TITLE
     if f<o: return
     k=eio((f-o)/20); z=9999; sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,int(244*k)),skia.Color(12,20,29,int(226*k)),skia.Color(12,20,29,int(50*k))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
     text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,z); text(c,'njupt-campus-PCB',X,632,108,'H',WHT,f,o+14,z); wd=F('H',108).measureText('njupt-campus-PCB'); e=eio((f-o-28)/26)
     if e>0:
         c.drawRect(skia.Rect.MakeXYWH(X+3,676,wd*e,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED)))
+        text(c,'github.com/liuhuayaxi/njupt-campus-PCB',X+4,750,42,'M',(198,210,222),f,o+42,z)
         if e<1: c.drawCircle(X+3+wd*e,680.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
 def overlay(img,f):
     rgba=np.dstack([img[:,:,::-1],np.full(img.shape[:2],255,np.uint8)]).copy(); s=skia.Surface(rgba,colorType=skia.kRGBA_8888_ColorType); captions(s.getCanvas(),f); s.flushAndSubmit(); return rgba[:,:,2::-1].copy()
@@ -95,12 +96,11 @@ def bloom(im,amt,th=170):
     s=cv2.resize(im,(W//4,H//4),interpolation=cv2.INTER_AREA).astype(np.float32); m=np.clip((s.max(2,keepdims=True)-th)/(255-th),0,1); red=np.clip((s[:,:,2:]-s[:,:,:1]*1.5)/110,0,1); s=s*m*red
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(W,H))*amt
 def sunset(k): s=min(100.99,k*101/146); q=int(s); z=s-q; return grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',q+1)*z)
-def engrave(k):
-    """the laser line climbs: stone totem above it, white engraving in clear glass below"""
-    im=load('L',k).astype(np.float32); st=load('G',255+k).astype(np.float32); P,T_,L=crystal_cam(k); P,T_=np.array(P),np.array(T_); d=T_-P; D=np.linalg.norm(d); d/=D; r=np.cross(d,[0,0,1.]); r/=np.linalg.norm(r); u=np.cross(r,d); q=np.array([0,LIFT,laser_z(k)+.005])-P; y=H/2-L/36*W*(q@u)/(q@d)
-    if k<LASER0: y=H+60+(y-H-60)*max(0,k/LASER0) if y<H else H+60
-    if k>=LASER1: y=y-(y+80)*eio((k-LASER1+1)/14,1.6)
-    m=np.clip((yy-y)/5+.5,0,1)[...,None]; g=np.clip(im[:,:,1:2]-np.maximum(im[:,:,:1],im[:,:,2:])*1.15,0,255); beams=g*np.array([.42,1.25,.35],np.float32); out=(st+beams)*(1-m)+im*m; dd=np.abs(yy-y)[...,None]; out+=np.array([90,255,120],np.float32)*(np.exp(-(dd/1.5)**2)*.85+np.exp(-dd/22)*.20)*(1 if k<LASER1 else 1-(k-LASER1)/14.); return out
+def unfold(k):
+    """the real square spreads out from the foot of the totem, stays while the drone flies, and is drawn back in"""
+    i=k-AIR0; im=load('G',k).astype(np.float32); real=grade(load('R_air',i).astype(np.float32)); p=air_pose(i); f_=AIRF; d=np.array([math.sin(p[4])*math.cos(p[3]),math.cos(p[4])*math.cos(p[3]),-math.sin(p[3])]); r=np.cross(d,[0,0,1.]); r/=np.linalg.norm(r); u=np.cross(r,d); q=np.array([0,0,2.2])-np.array(p[:3]); cx=W/2+f_*(q@r)/(q@d); cy=H/2-f_*(q@u)/(q@d)
+    a=eio(i/20,1.7); b=eio((AIRN-1-i)/20,1.7); R=2500.*min(a,b); rr=np.hypot(xx-cx,(yy-cy)*1.35); w=26+.05*R; m=np.clip((R-rr)/w+.5,0,1)[...,None]; m=m*m*(3-2*m); g=min(1.,R/300)*min(1.,max(0.,(2500-R)/400)); out=im*(1-m)+real*m
+    e=np.abs(rr-R)[...,None]; return out+np.array([80,178,255],np.float32)*(np.exp(-(e/5.)**2)*.9+np.exp(-e/70)*.30)*g
 LUM=np.array([.114,.587,.299],np.float32)
 def grade(im,sat=.80):
     """one calm look for clips from different years: less saturation, soft shoulder, slightly cool shadows and warm lights"""
@@ -121,18 +121,18 @@ def frame(f):
     for shot,a,b in SEG:
         if a<=f<b: break
     k=f-a
-    if shot=='F':
-        top=load('E',239).astype(np.float32); bot=load('G',0).astype(np.float32); y=H*1.02-H*1.06*eio((k-5)/34,1.8); m=np.clip(yy-y+.5,0,1)[...,None]; im=top*(1-m)+bot*m
-        if 4<k<41: d=np.abs(yy-y)[...,None]; im+=np.array([34,52,240],np.float32)*(np.exp(-(d/2.2)**2)*1.1+np.exp(-d/26)*.45)
+    if shot=='G' and AIR0<=k<AIR0+AIRN: im=unfold(k)
     elif shot=='M6': im=morph(k)
     elif shot=='M1': im=sunset(k)
     elif shot=='B': im=take(k+LOCK)
-    elif shot=='L' and k<LASER1+14: im=engrave(k)
+    elif shot=='L' and k<GLASS: q=eio((k+1)/(GLASS+1),1.5); im=load('G',GEND+k).astype(np.float32)*(1-q)+load('L',k).astype(np.float32)*q
     else: im=load(shot,min(k,RENDER[shot]-1)).astype(np.float32)
     # overlaps: the outgoing shot keeps running underneath
     if shot=='M6' and k<26: q=eio((k+1)/27,1.6); a=sunset(120+k); g_=np.clip(1-abs(q-.5)*2,0,1); im=a*(1-q)+im*q; im=im+(cv2.GaussianBlur(cv2.resize(im,(W//8,H//8)),(0,0),12).repeat(8,0).repeat(8,1)*.22+np.array([14,30,44],np.float32))*g_
-    for s_,p_,n_,e_ in (('E','B',12,1.6),('S','L',5,1.),('K','S',14,1.7),('J','K',14,1.7)):
-        if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(RENDER[p_]-1,{'B':RENDER['B'],'L':420,'S':480,'K':300}[p_]+k)).astype(np.float32)*(1-q)+im*q
+    for s_,p_,n_,e_ in (('E','B',12,1.6),('G','E',12,1.6),('S','L',5,1.),('J','K',11,1.5)):
+        if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(RENDER[p_]-1,{'B':RENDER['B'],'E':239,'L':420,'K':KJ}[p_]+k)).astype(np.float32)*(1-q)+im*q
+    if shot=='K' and k<20:   # gold spreads over the print from the middle of the crest
+        old=load('S',min(RENDER['S']-1,480+k)).astype(np.float32); R=-.35+2.1*eio((k+1)/21,1.5); q=np.hypot(xx-W/2,(yy-H/2)*1.1)/(W/2); m=np.clip((R-q)/.42+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m; im+=np.array([70,170,255],np.float32)*(np.exp(-((q-R)/.13)**2)*.30*min(1,(20-k)/6))[...,None]
     im=im*VIG
     if f>=TITLE: im=overlay(np.clip(im,0,255).astype(np.uint8),f).astype(np.float32)
     if f<14: im*=(f/14)**1.3
