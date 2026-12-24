@@ -166,12 +166,12 @@ class Pulse:
         s.h,s.g=h.outputs[0],g.outputs[0]
         x=n.math('DIVIDE',n.math('SUBTRACT',s.h,u),tail); on=n.math('GREATER_THAN',x,0.)
         I=n.math('MULTIPLY',n.math('MULTIPLY',n.math('POWER',2.718,n.math('MULTIPLY',x,-1.)),on),s.g)
-        e=n('ShaderNodeEmission',{0:RED,1:n.math('MULTIPLY',I,9.)}).outputs[0]
+        e=n('ShaderNodeEmission',{0:RED,1:n.math('MULTIPLY',I,2.6)}).outputs[0]
         n('ShaderNodeOutputMaterial',{0:n('ShaderNodeMixShader',{0:n.math('MINIMUM',n.math('MULTIPLY',I,4.),1.),1:n('ShaderNodeBsdfTransparent').outputs[0],2:e}).outputs[0]})
         me.materials.append(m); o=bpy.data.objects.new('ribbon',me); bpy.context.collection.objects.link(o); m.cycles.emission_sampling='NONE'
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=w*1.15,segments=20,ring_count=12); s.ball=bpy.context.object; s.ball.data.materials.append(emis('hot',(1,.22,.10,1),14)); s.ball.scale=(1,1,.5)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=w*1.15,segments=20,ring_count=12); s.ball=bpy.context.object; s.ball.data.materials.append(emis('hot',(1,.30,.14,1),9)); s.ball.scale=(1,1,.5)
         s.ball.data.materials[0].cycles.emission_sampling='NONE'
-        l=bpy.data.lights.new('pl','POINT'); l.shadow_soft_size=.05; l.color=(1,.12,.05); s.lo=bpy.data.objects.new('pl',l); bpy.context.collection.objects.link(s.lo); s.light=light
+        l=bpy.data.lights.new('pl','POINT'); l.shadow_soft_size=.05; l.color=(1,.12,.05); s.lo=bpy.data.objects.new('pl',l); bpy.context.collection.objects.link(s.lo); s.lo.visible_glossy=False; s.light=light
     def at(s,u):
         u=max(0,min(s.len,u))
         for i in range(1,len(s.L)):
@@ -181,7 +181,13 @@ class Pulse:
         s.h.default_value=u; s.h.keyframe_insert('default_value',frame=f); s.g.default_value=gain; s.g.keyframe_insert('default_value',frame=f)
         p=s.at(u); key(s.ball,'location',(p.x,p.y,T/2+.004),f); key(s.ball,'scale',(max(.001,gain),max(.001,gain),.5*max(.001,gain)),f)
         key(s.lo,'location',(p.x,p.y,T/2+.22),f); key(s.lo.data,'energy',s.light*gain,f)
-def studio(col=(.56,.63,.70),z=-.6,back=30,vert=False):
+def bowl(col=(.34,.40,.47),R=110,z=0):
+    """round seamless backdrop, safe for any camera azimuth"""
+    pr=[(0,z),(R-30,z)]+[(R-30+30*math.sin(a),z+30-30*math.cos(a)) for a in [i*math.pi/2/20 for i in range(1,21)]]+[(R,z+200)]; K=96
+    v=[(q*math.cos(j*math.tau/K),q*math.sin(j*math.tau/K),h) for q,h in pr for j in range(K)]; f=[(i*K+j,i*K+(j+1)%K,(i+1)*K+(j+1)%K,(i+1)*K+j) for i in range(len(pr)-1) for j in range(K)]
+    me=bpy.data.meshes.new('bowl'); me.from_pydata(v,[],f); me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); me.materials.append(simple('cyc',(*col,1),.9,spec=.1))
+    o=bpy.data.objects.new('bowl',me); bpy.context.collection.objects.link(o); return o
+def studio(col=(.36,.43,.50),z=-.6,back=30,vert=False):
     """seamless sweep; floor at z, wall at y=back"""
     pr=[(-60,z)]+[(back-8+8*math.sin(a),z+8-8*math.cos(a)) for a in [i*math.pi/2/20 for i in range(21)]]+[(back,z+80)]
     me=bpy.data.meshes.new('cyc'); v=[(x,y,h) for y,h in pr for x in(-120,120)]
