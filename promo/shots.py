@@ -286,7 +286,7 @@ def shotL(n=120):
         me.update()
     HOOK=H_
     for f in range(n):
-        t=f/(n-1); a=math.radians(-30+16*t+26*ease((f-62)/58,1.8)); key(c.data,'shift_x',-.17,f+1); d=36.5-2.5*eout(t); cam_key(c,f+1,(d*math.sin(a),-d*math.cos(a),10.2-1.6*t),(0,0,5.0),58)
+        t=f/(n-1); a=math.radians(-30+16*t+26*ease((f-62)/58,1.8)); key(c.data,'shift_x',-.205,f+1); d=36.5-2.5*eout(t); cam_key(c,f+1,(d*math.sin(a),-d*math.cos(a),10.2-1.6*t),(0,0,5.0),58)
     return n
 def rng_i(rg,k): return rg.integers(0,2600,7)
 def shotJ(n=130):
@@ -300,7 +300,7 @@ def shotJ(n=130):
     o,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','sheet.jpg'),80); P2=P.copy(); P2[:,2]=-.028*P[:,0]**2; setco(o,P2); o.rotation_euler=(math.radians(83),0,math.radians(9)); o.location=(-11.4,13.5,12.45)
     for x,y,yaw,bk in((-10.6,-6.2,10,0),(.9,-7.2,-3,180)): m=coin('coin%d'%bk); m.location=(x,y,CR+.02); m.rotation_quaternion=Q((0,0,1),yaw)@Q((1,0,0),-7)@Q((0,0,1),bk)@UP
     for f in range(n):
-        t=f/(n-1); a=eout(t,1.8); d=lerp(91,82,a); e=math.radians(lerp(15.5,13.5,a)); az=math.radians(lerp(-11,-1,a)); tg=(2.9,0,10.3)
+        t=f/(n-1); a=eout(t,1.8); d=lerp(94,87,a); e=math.radians(lerp(15.5,13.5,a)); az=math.radians(lerp(-11,-1,a)); tg=(2.9,0,11.1)
         cam_key(c,f+1,(tg[0]+d*math.sin(az)*math.cos(e),tg[1]-d*math.cos(az)*math.cos(e),tg[2]+d*math.sin(e)),tg,56)
     return n
 if __name__=='__main__':
