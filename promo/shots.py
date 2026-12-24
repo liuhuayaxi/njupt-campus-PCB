@@ -3,42 +3,25 @@ import sys,os,time; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__))
 from lib import *
 B=15  # frames per beat (120 BPM @30fps)
 DARK=dict(c=(.10,.16,.26),strength=.05)
-MORSE=[]
-_t=0
-for ch in ('-.','-.--'):
-    for k in ch: d=15 if k=='-' else 5; MORSE.append((_t,_t+d)); _t+=d+5
-    _t+=10
 ROUTE=[(724,1738),(719,1726),(718,1700),(718,1450),(718,1235),(721,1208),(724,1190),(723,1100),(722,1083),(732,1078),(745,1072),(800,1081),(846,1090),(856,1086),(866,1062),(898,985),(908,945),(914,900),(912,872),(906,858),(893,852),(880,857),(866,862)]
 def glint(name,loc,tgt,size,sy,e,col=(1,.93,.84)):
     a=area(name,loc,tgt,size,e,col,sy); a.visible_diffuse=False; return a
-def shotA(n=120):
-    """dark macro over dorm pads; the signal keys "NY" in Morse, then runs"""
-    board(); c=camera(); world(DARK['c'],DARK['strength'])
-    g=glint('g',(3,6,3.2),(1.5,2,0),7,1.1,70); g2=glint('g2',(-5,3,2.5),(1,2,0),2,5,24,(.6,.78,1))
-    P=Pulse([px(*p) for p in [(787,612),(850,581),(915,549),(980,515),(1043,483)]],tail=.55,light=1.3)
-    env=[.32]*(n+8)                      # Morse "NY", 5 frames per unit: at most 3 soft flashes a second
-    for a,b in MORSE:
-        for k in range(a,b): env[k]=1.
-    env=[1. if f>=105 else sum(env[max(0,f-1):f+2])/len(env[max(0,f-1):f+2]) for f in range(n)]
+# drone pose over the south gate, solved from 12 landmarks in the aerial clip: x y z pitch yaw roll focal_px, first and last frame
+POSE0=(.1288,-4.6456,.8259,.2102,.0297,.0006,1594.36); POSE1=(.1201,-4.8071,.8587,.2115,.0294,.0005,1594.36)
+def pose_cam(k):
+    p=[a+(b-a)*k for a,b in zip(POSE0,POSE1)]; d=Vector((math.sin(p[4])*math.cos(p[3]),math.cos(p[4])*math.cos(p[3]),-math.sin(p[3]))); return Vector(p[:3]),d,p[6]*36/1920
+def shotB(n=408,m=108):
+    """frames 0..m: locked to the aerial while it turns into the board; then the drone dives and follows the signal to Zhanyou square"""
+    board(); c=camera(); world(DARK['c'],DARK['strength'],bg=((.004,.006,.010),(.013,.021,.034)))
+    glint('g',(0,9,4.5),(.5,0,0),20,1.6,215); glint('g2',(-9,1,3.5),(0,0,0),2,10,40,(.6,.78,1))
+    P=Pulse([px(*p) for p in ROUTE],tail=.8,light=1.9); N=n-m; U=[P.len*ease((f-14)/(N-26),1.3) for f in range(N)]
+    look=[]; q=P.at(0)+Vector((0,.5,0))
+    for f in range(N): q=q.lerp(P.at(U[f]+.34),.085); look.append(q.copy())
     for f in range(n):
-        t=f/(n-1); u=P.len*(.30+.62*ease(t,1.6))
-        P.key(f+1,u,env[f]); a=P.at(P.len*(.30+.62*t))
-        tgt=a+Vector((.08,-.02,0)); pos=a+Vector((-.62+.35*t,-1.05,.42+.10*t))
-        cam_key(c,f+1,pos,tgt,58,1.6,P.at(u)); key(g,'location',(1.2+3.4*t,6,3.2),f+1)
-    return n
-def shotB(n=180):
-    """follow the signal from the south gate to Zhanyou square"""
-    board(); c=camera(); world(DARK['c'],DARK['strength'])
-    g=glint('g',(0,9,4.5),(.5,0,0),8,1.6,130); glint('g2',(-7,1,3.5),(0,0,0),2,8,40,(.6,.78,1))
-    P=Pulse([px(*p) for p in ROUTE],tail=.8,light=1.9)
-    U=[P.len*(ease(f/(n-1-12),1.35)) for f in range(n)]
-    # smoothed look-at
-    look=[]; q=P.at(0)
-    for f in range(n): q=q.lerp(P.at(U[f]+.30),.13); look.append(q.copy())
-    for f in range(n):
-        t=f/(n-1); P.key(f+1,U[f]); k=look[f]; pull=ease((t-.80)/.2)
-        off=Vector((-.10-.35*math.sin(t*3.1),-1.75-.25*pull,1.18+.45*pull))
-        cam_key(c,f+1,k+off,k+Vector((0,.12,0)),40,3.2,P.at(U[f]))
+        if f<m: pos,d,L=pose_cam((180-m+f)/180); cam_key(c,f+1,pos,pos+d*2.2,L,5.6,2.2); P.key(f+1,0,0.); continue
+        g=f-m; t=g/(N-1); a=ease(g/82,2.); z=ease((t-.72)/.28,2.); k=look[g]; p0,d0,L0=pose_cam(1.)
+        off=Vector((-.10-.42*math.sin(t*3.1),-1.42,.80)).lerp(Vector((-.1145,-2.0,1.63)),z); tg=k+Vector((0,.12+.25*(1-z),0)); p0=p0+d0*(.5*g/82 if g<82 else .5)*1.6
+        cam_key(c,f+1,p0.lerp(k+off,a),(p0+d0*1.9).lerp(tg,a),lerp(L0,lerp(34,40,z),a),lerp(5.6,3.2,a),(p0+d0*2.2).lerp(P.at(U[g]),a)); P.key(f+1,U[g],ease((g-8)/14))
     return n
 def lights_board(ramp=None):
     a=area('key',(-7,5,8),(0,0,0),5,1150,(1,.98,.95)); b=area('strip',(6,9,6),(0,0,0),9,800,(1,.94,.86),1.4); d=area('fill',(4,-9,7),(0,0,0),6,350,(.86,.93,1))
@@ -47,7 +30,7 @@ def shotC(n=120):
     """lights on: pull back to the whole map"""
     board(); c=camera(); w=world((.60,.68,.78),.55,(.93,.96,1)); L=lights_board(); E=[l.data.energy for l in L]; studio(z=-.75,back=60)
     P=Pulse([px(*p) for p in ROUTE],tail=.8,light=1.9); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]
-    s0=px(866,862); p0=s0+Vector((-.30,-2.0,1.65)); p1=Vector((-2.95,-5.2,24.6)); t1=Vector((-2.95,.05,0))
+    s0=px(866,862); p0=s0+Vector((-.30,-2.0,1.65)); p1=Vector((.05,-6.4,22.8)); t1=Vector((.05,.05,0))
     for f in range(n):
         t=f/(n-1); r=eout(f/14,2); m=eout(f/62,3.2) if f<62 else 1
         for l,e in zip(L,E): key(l.data,'energy',e*(.02+.98*r),f+1)
@@ -56,23 +39,34 @@ def shotC(n=120):
         pos=lerp(p0,p1,m)+Vector((.0,0,-d)); tg=lerp(s0+Vector((0,.12,0)),t1,m)
         cam_key(c,f+1,pos,tg,lerp(40,50,m),lerp(3.2,11,m),lerp(s0,Vector((0,0,.08)),m),up=(0,1,0) if False else (0,.001,1))
     return n
-def macro(tgt,off,lens,n,drift,fst=2.8):
-    board(front=True); c=camera(); c.data.shift_x=-.19; world((.55,.60,.66),.5,(.9,.93,1))
-    k=area('key',(-6,4,7),(0,0,0),5,900); s=area('strip',(5,9,5),(0,0,0),9,760,(1,.95,.88),1.2); t0=px(*tgt)
+PLACES=[('北操',553,473),('桂苑',955,470),('南三食堂',905,632),('战邮广场',866,862),('鼎山',705,905),('图书馆',787,1135),('教学楼',650,1460),('南大门',724,1738)]
+def cr(P,u):   # Catmull-Rom through points
+    n=len(P)-1; u=max(0.,min(n-1e-6,u)); i=int(u); s=u-i; a,b,c,d=(Vector(P[max(0,min(n,j))]) for j in(i-1,i,i+1,i+2)); return .5*((2*b)+(c-a)*s+(2*a-5*b+4*c-d)*s*s+(3*b-a-3*c+d)*s**3)
+def dwell(x,k=.10): i=math.floor(x); s=x-i; return i+s-k*math.sin(2*math.pi*s)
+def shotD(n=420):
+    """one flight over the lit board; place names stand on it as solid letters"""
+    board(); c=camera(); world((.55,.60,.66),.42,(.9,.93,1)); k=area('key',(-6,3,7),(0,0,0),3.5,640); s=area('strip',(5,9,5),(0,0,0),9,560,(1,.95,.88),1.2); area('fill',(3,-9,5),(0,0,0),6,130,(.9,.95,1)); studio(z=-.75,back=60)
+    f0=next(p for p in (os.path.expanduser('~/Library/Fonts/SourceHanSansCN-Heavy.otf'),'/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc') if os.path.exists(p)); ft=bpy.data.fonts.load(f0)
+    ink=simple('letters',(.012,.020,.034,1),.30,spec=.6); pin=simple('pin',(.80,.045,.02,1),.35); T0=[]; step=60.
+    for i,(s_,x,y) in enumerate(PLACES):
+        cu=bpy.data.curves.new(s_,'FONT'); cu.font=ft; cu.body=s_; cu.size=.42; cu.extrude=.009; cu.bevel_depth=.0025; cu.bevel_resolution=2; cu.align_x='CENTER'; cu.align_y='BOTTOM'; cu.resolution_u=6
+        o=bpy.data.objects.new(s_,cu); bpy.context.collection.objects.link(o); cu.materials.append(ink); g=px(x,y); o.rotation_euler=(math.radians(54),0,0)
+        bpy.ops.mesh.primitive_cylinder_add(radius=.012,depth=1,vertices=20); q=bpy.context.object; q.data.materials.append(pin); bpy.ops.mesh.primitive_uv_sphere_add(radius=.040,segments=24,ring_count=14); b=bpy.context.object; b.data.materials.append(pin); T0.append((o,q,b,g))
+    W0=[px(x,y) for _,x,y in PLACES]; W0[0]+=Vector((.15,0,0))
     for f in range(n):
-        t=f/(n-1); e=eout(t,2.2)
-        cam_key(c,f+1,t0+Vector(off)+Vector(drift)*(1-e),t0+Vector(drift)*.35*(1-e),lens,fst,t0); key(s,'location',(5-9*t,9,5),f+1)
+        u=dwell(f/step); g=cr(W0,u); v=ease((f-(n-46))/45,2.); h=lerp(1.42,3.6,v)
+        pos=g+Vector((.45*math.sin(f/46),-1.95-1.6*v,h)); cam_key(c,f+1,pos,g+Vector((0,.12+.5*v,.20)),33,lerp(4.,8.,v),g+Vector((0,0,.2))); key(s,'location',(5-6*math.sin(f/70),9,5),f+1)
+        for i,(o,q,b,gp) in enumerate(T0):
+            x=(f-(step*i-34))/26 if i else (f+20)/26; e=0 if x<=0 else 1 if x>=1 else 1+2.2*(x-1)**3+1.2*(x-1)**2; e=max(e,0.); hh=.34*e
+            key(o,'location',(gp.x,gp.y-.02,T/2+hh),f+1); key(o,'scale',(max(e,.001),)*3,f+1); key(q,'location',(gp.x,gp.y,T/2+hh/2),f+1); key(q,'scale',(1 if e>.02 else .001,1 if e>.02 else .001,max(hh,.001)),f+1); key(b,'location',(gp.x,gp.y,T/2+.012),f+1); key(b,'scale',(max(min(e,1),.001),)*2+(max(min(e,1),.001)*.55,),f+1)
     return n
-def shotD1(n=60): return macro((965,1047),(-.22,-1.02,.80),46,n,(-.32,-.06,.06))
-def shotD2(n=60): return macro((890,1152),(.18,-.86,.70),46,n,(.30,0,.08))
-def shotD3(n=60): return macro((787,1147),(-.18,-1.02,.80),46,n,(0,-.32,.22))
 R0=Q((1,0,0),90)
 def orient(spin,roll): return Q((0,0,1),spin) @ Q((0,-1,0),-roll) @ R0
 def face_rig():
     c=camera(); world((.62,.70,.80),.60,(.95,.97,1)); o=studio(z=-14,back=7)
     area('key',(-10,-13,11),(0,0,0),6,3000,(1,.98,.95)); area('fill',(12,-12,-3),(0,0,0),7,900,(.85,.92,1)); st=area('strip',(9,-9,9),(0,0,0),1.6,900,(1,.95,.88),9)
     return c,st
-CX=-3.1   # camera x offset puts the board at ~2/3 of the frame
+DL,DP=18.4,27.4   # camera distance for the landscape and portrait boards
 def shotE(n=240):
     """front -> four landmark backs, one per bar"""
     order=['xianlin-library','xianlin-south-gate','xianlin-sanhao-pavilion','zhanyou-totem']; c,st=face_rig()
@@ -86,13 +80,12 @@ def shotE(n=240):
         settle=eout((g-sp)/36,2) if g>sp else 0
         q=orient(spin+(3.2*(1-settle) if g>=sp else 3.2*k),roll); key(r,'rotation_quaternion',q,f+1)
         for j,o in enumerate(inks): key(o,'hide_render',j!=(i if k>.5 or i==0 else i-1),f+1)
-        d=21.5 if i<3 else lerp(21.5,28.76,k); d0=lerp(28.76,21.5,k) if i==0 else d
-        cx=CX if i<3 else lerp(CX,CX*28.76/21.5,k); cx=lerp(CX*28.76/21.5,CX,k) if i==0 else cx
-        cam_key(c,f+1,(cx,-d0,0),(cx,0,0),50); key(st,'location',(9-14*(g/60),-9,9),f+1)
+        d=lerp(DP,DL,k) if i==0 else DL if i<3 else lerp(DL,DP,k)
+        cam_key(c,f+1,(0,-d,0),(0,0,0),50); key(st,'location',(9-14*(g/60),-9,9),f+1)
     return n
 def pxmatch():
     # screen: board portrait, camera d=28.76, lens 50 -> px per unit
-    k=50/36*1920/28.68; cxs=960-CX*28.76/21.5*k; return k,cxs
+    return 50/36*1920/(DP-.08),960.
 def totem_rig(fl=True):
     root,obs=totem(); c=camera(); c.data.clip_end=2000; world((.62,.70,.80),.75,(.93,.96,1))
     if fl: bowl()
@@ -113,7 +106,7 @@ def shotG1(n=75):
         pos=q@Vector((p.x,p.y,0)); tt=q@Vector((t.x,t.y,0)); d=(pos-tt)*z
         cam_key(c,f+1,tt+d+Vector((0,0,p.z+5*e)),tt+Vector((0,0,t.z+.25*e)),l)
     return n
-def close(n,p0,p1,t0,t1,lens,fst,keyfrom,keyto,ke=2600,shift=-.17,amb=.22):
+def close(n,p0,p1,t0,t1,lens,fst,keyfrom,keyto,ke=2600,shift=0.,amb=.22):
     c,k,r=totem_rig(); c.data.shift_x=shift; r.data.energy=300
     [x for x in bpy.context.scene.world.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1].default_value=amb
     k.data.energy=ke; k.data.size=k.data.size_y=2.4
@@ -121,24 +114,9 @@ def close(n,p0,p1,t0,t1,lens,fst,keyfrom,keyto,ke=2600,shift=-.17,amb=.22):
         t=f/(n-1); e=t*.6+.4*eout(t,2); tg=lerp(t0,t1,e); cam_key(c,f+1,lerp(p0,p1,e),tg,lens,fst,tg)
         kp=lerp(keyfrom,keyto,t); key(k,'location',kp,f+1); key(k,'rotation_euler',(tg-kp).to_track_quat('-Z','Y').to_euler(),f+1)
     return n
-def shotG2(n=60): return close(n,(4.6,-5.2,2.6),(5.0,-4.7,3.9),(.75,-.75,4.1),(.75,-.75,5.2),48,2.2,(2.0,-4.6,12.5),(3.6,-3.4,12.5),1900,-.17,1.0)
-def shotG3(n=60): return close(n,(6.6,-1.9,1.5),(6.4,-1.1,2.9),(.80,.10,1.35),(.80,-.10,2.7),50,2.8,(2.6,-6.5,6.0),(2.3,-3.0,9.5),1500,-.17,1.0)
-def shotG4(n=60): return close(n,(-5.6,-9.5,6.0),(-2.2,-10.8,6.6),(-.1,0,8.35),(-.1,0,8.45),50,5.6,(-9,-8,14),(-7,-10,14),3000,-.17,1.0)
-def shotH(n=120):
-    """pull the board apart into its Gerber layers, side by side"""
-    c=camera(); world((.62,.70,.80),.60,(.95,.97,1)); studio(z=-7.2,back=45)
-    area('key',(-14,-16,13),(4,0,0),7,5200,(1,.98,.95)); area('strip',(-9,-12,2),(6,0,0),2,2600,(1,.94,.86),12); area('rim',(18,6,10),(5,0,0),6,1500,(.86,.93,1)); glint('goldlight',(-22,6,1),(5,0,0),24,12,5200,(1,.96,.9))
-    r=bpy.data.objects.new('r',None); bpy.context.collection.objects.link(r); r.rotation_mode='QUATERNION'; r.location=(5.2,0,0)
-    fr4=simple('fr4dark',(.40,.33,.19,1),.7)
-    ink=simple('inkmatte',INK,.9,spec=.05)
-    L=[('silk',ink,8.2),('mask',M_white(),4.1),('gold',M_gold(),0.),('body',fr4,-4.1),('backmask',M_white(),-8.2),('b_xianlin-south-gate',ink,-8.2)]
-    ob=[(npmesh(k,m,r),z) for k,m,z in L]
-    for f in range(n):
-        t=f/(n-1)
-        for i,(o,z) in enumerate(ob): key(o,'location',(0,0,z*eout((f-6)/40,3.6)),f+1)
-        key(r,'rotation_quaternion',Q((0,0,1),lerp(-30,-57,eout((f-4)/44,3))-5*t)@R0,f+1)
-        cam_key(c,f+1,(0,-36,3.2),(0,0,.1),44)
-    return n
+def shotG2(n=60): return close(n,(4.6,-5.2,2.6),(5.0,-4.7,3.9),(.75,-.75,4.1),(.75,-.75,5.2),48,2.2,(2.0,-4.6,12.5),(3.6,-3.4,12.5),1900,0.,1.0)
+def shotG3(n=60): return close(n,(6.6,-1.9,1.5),(6.4,-1.1,2.9),(.80,.10,1.35),(.80,-.10,2.7),50,2.8,(2.6,-6.5,6.0),(2.3,-3.0,9.5),1500,0.,1.0)
+def shotG4(n=60): return close(n,(-5.6,-9.5,6.0),(-2.2,-10.8,6.6),(-.1,0,8.35),(-.1,0,8.45),50,5.6,(-9,-8,14),(-7,-10,14),3000,0.,1.0)
 # ---- 3D-printed stands (objects come straight from stands/minimal-stands.blend, mm -> 0.1 unit)
 def stand(names,ref,back,front,portrait,loc=(0,0,0),yaw=0.,x0=0.):
     with bpy.data.libraries.load(REPO+'stands/minimal-stands.blend') as (a,b): b.objects=list(names)+[ref]
@@ -157,22 +135,12 @@ def desk():
 def deskcam(c,f,n,z=4.6,d=33.5,dx=-3.7):
     t=eout(f/(n-1),1.8); cam_key(c,f+1,(dx-2.4+2.4*t,-d-1.6+1.6*t,z+4.6),(dx,0,z),60)
 def fall(f,a,b,h): x=max(0.,min(1.,(f-a)/(b-a))); return h*(1-x**1.7) if f>=a else h
-def shotP1(n=60):
-    c=desk(); root,(frame,base),b,ctr,up,lean=stand(*LINE_L,'xianlin-library',False,False,yaw=-10); p0=frame.location.copy()
-    for f in range(n): key(frame,'location',p0+up*fall(f,4,27,7.2),f+1); deskcam(c,f,n,4.4)
-    return n
-def shotP2(n=60):
-    c=desk(); root,parts,b,ctr,up,lean=stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,yaw=-10)
-    for f in range(n): key(b,'location',ctr+up*fall(f,2,24,7.5),f+1); deskcam(c,f,n,4.7)
-    return n
-def shotP3(n=60):
-    """same pair of feet: portrait map, flip, landscape gate"""
-    c=desk(); root,(l,r),b,ctr,up,lean=stand(*PAIR_P,'xianlin-south-gate',True,True,yaw=-10); l0,r0=l.location.copy(),r.location.copy(); L=Q((1,0,0),-lean)
-    s=.85*(1 if sum(v[0] for v in l.bound_box)<sum(v[0] for v in r.bound_box) else -1)
+def shotP(n=240):
+    """the three stands side by side, one full turn together"""
+    c=desk(); S=[stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-12.2,0,0)),stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0,0)),stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(12.4,0,0))]
     for f in range(n):
-        k=ease((f-14)/22,2.2); lift=math.sin(math.pi*max(0,min(1,(f-11)/29)))*3.4
-        key(b,'location',ctr+up*(lift-(H-W)/2*k),f+1); key(b,'rotation_quaternion',L@orient(180*k,90*k),f+1)
-        key(l,'location',l0+Vector((-s*k,0,0)),f+1); key(r,'location',r0+Vector((s*k,0,0)),f+1); deskcam(c,f,n,4.4)
+        for i,(r,*_) in enumerate(S): a=ease((f-26-5*i)/156,1.9); key(r,'rotation_euler',(0,0,math.radians(-24+16*eout(f/40)+360*a+7*max(0,(f-190)/50))),f+1)
+        t=eout(f/(n-1),1.5); cam_key(c,f+1,lerp((-3.,-62,12.),(.2,-57,10.6),t),(.2,0,4.7),55)
     return n
 # ---- sticker sheet
 HOOK=None
@@ -198,22 +166,36 @@ def curl(P,o,d,u0,R,z0=0.,amax=math.pi*.8):
 def setco(o,P): o.data.vertices.foreach_set('co',P.ravel()); o.data.update()
 def table():
     c=camera(); world((.62,.70,.80),.50,(.95,.97,1)); studio(z=-.02,back=60); area('key',(-14,12,17),(0,0,0),6,3300,(1,.98,.95)); s=area('strip',(9,17,12),(0,0,0),3,2000,(1,.96,.9),16); return c,s
-def shotS1(n=60):
-    c,s=table(); o,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','sheet.jpg')); w=P.copy(); w[:,2]+=.10*np.sin(P[:,0]*.35+.6)*np.cos(P[:,1]*.22)+.10
-    a=curl(w,(8.8,-12.5),(1,-.75),-3.6,3.4); setco(o,a); o.rotation_euler=(0,0,math.radians(14))
+def shotS(n=360):
+    """a thin printed sheet; the crest leaves first, the rest follow, hang in an exploded view, then burst away"""
+    c=camera(); world((.62,.70,.80),.62,(.95,.97,1)); studio(z=-30,back=34); area('key',(-24,-34,30),(0,0,0),14,17000,(1,.98,.95)); st=area('strip',(24,-30,18),(0,0,0),4,5200,(1,.96,.9),26); area('fill',(20,-40,-20),(0,0,0),16,5000,(.88,.94,1))
+    root=bpy.data.objects.new('root',None); bpy.context.collection.objects.link(root); root.rotation_mode='QUATERNION'
+    blank,P=sheetmesh('blank',0,0,176,250,print_mat('blank','blank.jpg'),50); blank.parent=root
+    bend=blank.shape_key_add(name='flat'); kb=blank.shape_key_add(name='bend'); Z=np.zeros((len(P),3),np.float32); Z[:]=P; Z[:,2]=.011*P[:,0]**2-.0025*P[:,1]**2; kb.data.foreach_set('co',Z.ravel())
+    d=np.load(ST+'stickers.npz'); m=print_mat('vinyl','sheet.jpg'); rim=simple('rim',(.86,.86,.85,1),.5); items=[]; rg=np.random.default_rng(5)
+    for k in range(int(d['n'])):
+        v=d[f'v{k}']; f=d[f'f{k}']; lo,hi=v.min(0),v.max(0); ce=(lo+hi)/2; C=Vector((ce[0]/10-8.8,12.5-ce[1]/10,0)); L=np.c_[(v[:,0]-ce[0])/10,(ce[1]-v[:,1])/10,np.zeros(len(v))].astype(np.float32)
+        me=bpy.data.meshes.new(f's{k}'); me.from_pydata(L.tolist(),[],f.tolist()); uv=me.uv_layers.new(name='UVMap'); vi=np.empty(len(me.loops),np.int32); me.loops.foreach_get('vertex_index',vi); uv.data.foreach_set('uv',np.c_[v[vi,0]/176,1-v[vi,1]/250].ravel().astype(np.float32)); me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); me.materials.append(m); me.materials.append(rim)
+        o=bpy.data.objects.new(f's{k}',me); bpy.context.collection.objects.link(o); o.parent=root; o.rotation_mode='QUATERNION'; so=o.modifiers.new('t','SOLIDIFY'); so.thickness=.022; so.offset=-1; so.material_offset_rim=1; so.material_offset=1
+        # two bends: the one it shares with the sheet, and its own while it flies
+        o.shape_key_add(name='flat'); a=o.shape_key_add(name='sheet'); X=L.copy(); wx=L[:,0]+C.x; wy=L[:,1]+C.y; X[:,2]=.011*wx**2-.0025*wy**2; a.data.foreach_set('co',X.ravel())
+        b=o.shape_key_add(name='fly'); sz=max(hi-lo)/10; th=rg.uniform(0,math.pi); X=L.copy(); X[:,2]=(.16/ sz)*(L[:,0]*math.cos(th)+L[:,1]*math.sin(th))**2; b.data.foreach_set('co',X.ravel()); items.append((o,C,a,b,sz,ce))
+    hero=min(range(len(items)),key=lambda k:np.hypot(items[k][5][0]-26,items[k][5][1]-148)); order=sorted([k for k in range(len(items)) if k!=hero],key=lambda k:(items[k][1].length))
+    rk={k:i for i,k in enumerate(order)}; rnd={k:(rg.uniform(-1,1),rg.uniform(-1,1),rg.uniform(-1,1),rg.uniform(.85,1.2)) for k in range(len(items))}
     for f in range(n):
-        t=f/(n-1); e=eout(t,1.7); cam_key(c,f+1,(-5.2-1.6*e,-22+1.5*e,17.5),(-5.0-.2*e,-1.4+2.4*e,0),36,8,(1,1,0)); key(s,'location',(15-24*t,17,12),f+1)
-    return n
-def shotS2(n=60):
-    global HOOK
-    x0,y0,x1,y1=map(float,open(ST+'peel.txt').read().split()); c,s=table(); o,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','hole.jpg'),60); k,K=sheetmesh('peel',x0,y0,x1,y1,print_mat('peel','peel.png',alpha=True),140); K[:,2]+=.012
-    cx,cy=(x0+x1)/20-8.8,12.5-(y0+y1)/20; r=(x1-x0)/20; o.rotation_euler=(0,0,math.radians(9)); bpy.context.view_layer.update(); C=o.matrix_world@Vector((cx,cy,.0)); K[:,0]-=cx; K[:,1]-=cy
-    def H_(f):   # near edge peels, the sticker lets go, then tips up to show its face
-        a=ease(f/26,1.6); b=ease((f-19)/36,2.0); setco(k,curl(K,(0,0),(-.45,-.89),r*(1.04-.95*a+.62*b),1.05+2.2*b,amax=math.radians(66-30*b)))
-        k.location=C+Vector((-.35*b,-.1*b,2.1*b)); k.rotation_euler=(math.radians(50*b),0,math.radians(9-13*b))
-    HOOK=H_
-    for f in range(n):
-        t=f/(n-1); e=eout(t,1.6); cam_key(c,f+1,(C.x-4.0+.9*e,C.y-10.2,7.4-.6*e),(C.x-1.95,C.y,.8+.85*e),50,5.6,(C.x,C.y-.4,.4+1.6*ease((f-19)/36,2.))); key(s,'location',(C.x+9-9*t,C.y+13,9),f+1)
+        a=eout(f/84,2.4); sway=math.sin((f-150)/46)*ease((f-140)/50)*(1-ease((f-262)/40)); key(root,'rotation_quaternion',Q((0,0,1),-46*(1-a)+13*sway)@Q((1,0,0),-13*(1-a)+3*sway)@R0,f+1)
+        bd=1-.75*a; kb.value=bd; kb.keyframe_insert('value',frame=f+1); back=ease((f-150)/40); key(blank,'location',(0,-26*ease((f-262)/70,2.6),-9*back-6*ease((f-262)/60)),f+1)
+        for k,(o,C,sa,sb,sz,ce) in enumerate(items):
+            r1,r2,r3,sp=rnd[k]
+            if k==hero:
+                h=ease((f-84)/54,2.); z=ease((f-292)/72,2.6); p=lerp(C+Vector((0,0,.02)),Vector((0,0,9.)),h); p=p+Vector((0,0,51.2*z)); q=Q((0,1,0),-16*math.sin(math.pi*h)+(-13*sway*(1-z)))@Q((1,0,0),10*math.sin(math.pi*h)); fl=h
+            else:
+                t0=150+rk[k]*.9; h=eout((f-t0)/44,3.); dr=Vector((C.x,C.y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hov=Vector((C.x*1.95+n0.x*6.,C.y*.80+n0.y*3.2,1.5+4.5*abs(r3)))
+                if f<t0: h=0.
+                b0=262+rk[k]*.6; x=max(0.,(f-b0)/64.); go=x**2.3; p=lerp(C+Vector((0,0,.02)),hov,h)+Vector((0,0,.35*math.sin(f/17+k)))*h; p=p+Vector((n0.x*44+r1*7,n0.y*30+r2*6,34*sp))*go
+                q=Q((n0.y,-n0.x,0),-(14*h*(1-.4*h))-70*sp*go)@Q((0,0,1),(7*r1)*h+95*r2*go)@Q((0,1,0),6*r3*h+80*r1*go); fl=h
+            key(o,'location',p,f+1); key(o,'rotation_quaternion',q,f+1); sa.value=bd*(1-min(1,fl*3)); sa.keyframe_insert('value',frame=f+1); sb.value=min(1.4,(.55*fl+(1.1*min(1,max(0,(f-266)/40)) if k!=hero else 0))); sb.keyframe_insert('value',frame=f+1)
+        cam_key(c,f+1,(0,-lerp(72,67,a)-2*ease((f-150)/60),0),(0,0,0),50); key(st,'location',(26-44*((f%180)/180),-30,18),f+1)
     return n
 # ---- gold medal: mirror field, frosted relief
 CR=2.25
@@ -238,15 +220,18 @@ def coin(name='coin'):
     p=n('ShaderNodeBsdfPrincipled',{'Base Color':n.mix(a,(1.,.66,.24,1),(1.,.80,.47,1)),'Metallic':1.,'Roughness':n.fmix(a,.075,.40),'Normal':b}).outputs[0]
     n('ShaderNodeOutputMaterial',{0:p}); me.materials.append(mt); return o
 UP=Q((1,0,0),90)
-def shotK(n=120):
-    c=camera(); world((.42,.50,.60),.55,(.95,.97,1)); studio(col=(.30,.36,.43),z=-6,back=26)
-    area('key',(-8,-10,9),(0,0,0),5,1500,(1,.97,.93)); s=area('strip',(8,-9,4),(0,0,0),1.2,1100,(1,.96,.9),12); area('rim',(6,8,8),(0,0,0),4,900,(.85,.92,1)); area('soft',(-3,-6,11),(0,0,0),6,900,(1,.97,.92))
-    o=coin()
+def medal_rig(e=1.):
+    c=camera(); world((.42,.50,.60),.55,(.95,.97,1)); studio(col=(.30,.36,.43),z=-6,back=26); area('key',(-8,-10,9),(0,0,0),5,1500*e,(1,.97,.93)); s=area('strip',(8,-9,4),(0,0,0),1.2,1100*e,(1,.96,.9),12); area('rim',(6,8,8),(0,0,0),4,900,(.85,.92,1)); area('soft',(-3,-6,11),(0,0,0),6,900*e,(1,.97,.92)); return c,s
+def shotK1(n=120):
+    """raking light across the crest: picks up from the crest sticker flying into the lens"""
+    c,s=medal_rig(.8); o=coin(); o.rotation_quaternion=Q((0,0,1),180)@UP
     for f in range(n):
-        g=f%60; k=ease(g/17,2.3); hold=max(0,(g-14)/46)
-        a=(-360+360*k if f<60 else 180*k)+(-13+24*hold if g>14 or f>=60 else -13*k); a=a if f<60 or g>14 else 180*k+11-24*k
-        key(o,'rotation_quaternion',Q((0,0,1),a)@Q((1,0,0),4*math.sin(f/19))@UP,f+1); key(s,'location',(9-10*(g/60),-9,4),f+1)
-        t=f/(n-1); cam_key(c,f+1,(-1.75,-15.2+.7*t,1.1),(-1.75,0,.02),62,7,(0,0,0))
+        t=f/(n-1); e=ease(t,1.5); tg=lerp((0,0,.02),(-.55,0,1.45),e); cam_key(c,f+1,Vector(tg)+lerp((.25,-4.9,.25),(1.75,-3.1,-.75),e),tg,52,lerp(8,2.8,e),tg); key(s,'location',(9-15*t,-7.5,3.5),f+1)
+    return n
+def shotK2(n=180):
+    c,s=medal_rig(); o=coin()
+    for f in range(n):
+        t=f/(n-1); a=180+24-14*eout(f/34)+360*1.5*ease((f-18)/132,2.1)+10*max(0,(f-140)/40); key(o,'rotation_quaternion',Q((0,0,1),a)@Q((1,0,0),4*math.sin(f/23))@UP,f+1); key(s,'location',(9-13*((f%90)/90),-9,4),f+1); cam_key(c,f+1,(0,-17.2+2.6*eout(t,1.6),1.2),(0,0,.02),62,8,(0,0,0))
     return n
 def shotKP(n=1):
     """still for the README: both sides"""
@@ -267,17 +252,17 @@ def crystal(loc=(0,0,0),yaw=0.,rad=.0052):
     P=np.load(BUILD+'crystal/points.npy')/10.-np.array([5,5,0],np.float32); pc=bpy.data.pointclouds.new('cloud'); pc.resize(len(P)); pc.attributes['position'].data.foreach_set('vector',P.astype(np.float32).ravel())
     at=pc.attributes.get('radius') or pc.attributes.new('radius','FLOAT','POINT'); at.data.foreach_set('value',np.full(len(P),rad,np.float32)); pc.materials.append(bpy.data.materials['dots'])
     o=bpy.data.objects.new('cloud',pc); bpy.context.collection.objects.link(o); o.location=(loc[0],loc[1],loc[2]+.005); o.rotation_euler=c.rotation_euler; return c,o,P
-def shotL(n=120):
+def shotL(n=180):
     """a green laser builds the totem from the deepest layer up, then the cube turns"""
     global HOOK
-    glass_ok(); c=camera(); world((.42,.50,.60),.35,(.9,.95,1)); bowl(col=(.10,.13,.17)); area('key',(-14,-10,16),(0,0,5),6,900,(.9,.95,1)); area('rim',(12,12,10),(0,0,5),5,1500,(.75,.87,1)); area('edge',(11,-12,6),(0,0,5),1.4,320,(1,.97,.93),12); area('back',(-6,14,9),(0,0,5),2.,700,(.8,.9,1),10)
+    glass_ok(); c=camera(); world((.42,.50,.60),.35,(.9,.95,1)); bowl(col=(.10,.13,.17)); area('key',(-14,-10,16),(0,0,5),6,900,(.9,.95,1)); area('rim',(12,12,10),(0,0,5),5,1500,(.75,.87,1)); area('edge',(11,-12,6),(0,0,5),1.4,320,(1,.97,.93),12).visible_glossy=False; area('back',(-6,14,9),(0,0,5),2.,700,(.8,.9,1),10).visible_glossy=False
     for q in bpy.data.objects:
         if q.type=='LIGHT': q.visible_transmission=False
     cube,cl,P=crystal(); M=len(P); beam=emis('beam',(.05,1.,.22,1),7.); beam.cycles.emission_sampling='NONE'; me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); me.materials.append(beam)
     gl=bpy.data.lights.new('gl','POINT'); gl.color=(.1,1,.3); gl.shadow_soft_size=.3; go=bpy.data.objects.new('gl',gl); bpy.context.collection.objects.link(go); go.visible_glossy=False; go.visible_transmission=False
     def H_(f):
-        k=int(M*max(0,min(1,(f-3)/64))**1.05); X=P.copy(); X[k:]=(0,0,-40); cl.data.attributes['position'].data.foreach_set('vector',X.ravel()); cl.data.update_tag()
-        me.clear_geometry(); on=3<=f<67; gl.energy=9. if on else 0.
+        k=int(M*max(0,min(1,(f-3)/84))**1.05); X=P.copy(); X[k:]=(0,0,-40); cl.data.attributes['position'].data.foreach_set('vector',X.ravel()); cl.data.update_tag()
+        me.clear_geometry(); on=3<=f<87; gl.energy=9. if on else 0.
         if on:
             rg=np.random.default_rng(f); ii=np.clip(k-rng_i(rg,k),0,M-1); V=[];Fc=[]
             for q in P[ii]:
@@ -286,11 +271,11 @@ def shotL(n=120):
         me.update()
     HOOK=H_
     for f in range(n):
-        t=f/(n-1); a=math.radians(-30+16*t+26*ease((f-62)/58,1.8)); key(c.data,'shift_x',-.205,f+1); d=36.5-2.5*eout(t); cam_key(c,f+1,(d*math.sin(a),-d*math.cos(a),10.2-1.6*t),(0,0,5.0),58)
+        t=f/(n-1); a=math.radians(-32+14*t+62*ease((f-80)/110,1.7)); d=34.5-3.5*eout(t); cam_key(c,f+1,(d*math.sin(a),-d*math.cos(a),10.2-1.6*t),(0,0,5.0),58)
     return n
 def rng_i(rg,k): return rg.integers(0,2600,7)
-def shotJ(n=130):
-    """everything together at true relative scale: totem, crystal, all four boards and the shared front, stands, stickers, medals"""
+def shotJ(n=660):
+    """a slow tour past every piece, then the whole line-up. True relative scale: totem, crystal, all four boards and the shared front, stands, stickers, medals"""
     glass_ok(); root,obs=totem(2.); c=camera(); c.data.clip_end=2000; world((.62,.70,.80),.75,(.95,.97,1)); bowl()
     area('key',(-26,-32,38),(2,0,7),13,36000,(1,.97,.92)); area('rim',(36,8,30),(2,4,8),12,15000,(.82,.91,1)); area('front',(8,-46,18),(2,0,4),13,8000,(1,.98,.96))
     root.location=(.6,11.,0); rz=9.4; r=rbox('riser',23.,9.,rz,.25,simple('riser',(.50,.56,.62,1),.7,spec=.2)); r.location=(15.2,7.6,rz/2)
@@ -299,9 +284,11 @@ def shotJ(n=130):
     crystal((20.4,-1.6,0),-24,.0062)
     o,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','sheet.jpg'),80); P2=P.copy(); P2[:,2]=-.028*P[:,0]**2; setco(o,P2); o.rotation_euler=(math.radians(83),0,math.radians(9)); o.location=(-11.4,13.5,12.45)
     for x,y,yaw,bk in((-10.6,-6.2,10,0),(.9,-7.2,-3,180)): m=coin('coin%d'%bk); m.location=(x,y,CR+.02); m.rotation_quaternion=Q((0,0,1),yaw)@Q((1,0,0),-7)@Q((0,0,1),bk)@UP
+    G=[((-11.4,13.3,15.6),(-13.5,-13,17.),34),((-15.8,1.6,5.3),(-18.5,-15.5,7.2),50),((-10.6,-6.2,2.3),(-11.6,-15.2,3.4),50),((-5.6,.2,6.2),(-4.6,-18.5,7.6),50),((.6,10.6,14.2),(-3.5,-14.5,10.5),50),((.9,-7.2,2.3),(1.9,-16.2,3.4),50),((8.,-1.,3.9),(7.2,-18.5,5.8),50),((20.4,-1.6,5.),(17.5,-19.5,7.8),50),((21.2,7.4,15.4),(19.6,-11.,17.2),50),((9.4,7.2,13.3),(8.6,-12.5,14.8),50)]
+    m=540; seg=m/(len(G)-.45)
     for f in range(n):
-        t=f/(n-1); a=eout(t,1.8); d=lerp(94,87,a); e=math.radians(lerp(15.5,13.5,a)); az=math.radians(lerp(-11,-1,a)); tg=(2.9,0,11.1)
-        cam_key(c,f+1,(tg[0]+d*math.sin(az)*math.cos(e),tg[1]-d*math.cos(az)*math.cos(e),tg[2]+d*math.sin(e)),tg,56)
+        u=dwell(min(f/seg,len(G)-1.),.135); tg=cr([g[0] for g in G],u); ps=cr([g[1] for g in G],u); L=cr([(g[2],0,0) for g in G],u).x; v=ease((f-(m-28))/100,2.1); e,az=math.radians(13.5),math.radians(-1-3*(1-v)); w=(2.9,0,11.1); wp=Vector((w[0]+82.5*math.sin(az)*math.cos(e),w[1]-82.5*math.cos(az)*math.cos(e),w[2]+82.5*math.sin(e)))
+        cam_key(c,f+1,ps.lerp(wp,v),tg.lerp(Vector(w),v),lerp(L,56,v),lerp(5.6,16,v),tg.lerp(Vector((2,2,8)),v))
     return n
 if __name__=='__main__':
     a=sys.argv[sys.argv.index('--')+1:]; name=a[0]; opt=dict(zip(a[1::2],a[2::2])); s=reset()

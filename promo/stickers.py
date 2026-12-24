@@ -1,5 +1,5 @@
 # prepare the B5 sticker sheet for rendering: python stickers.py SHEET.png OUTDIR [ink-threshold]
-# -> sheet.jpg (kiss-cut lines added), hole.jpg (one sticker peeled off), peel.png (that sticker, die-cut alpha), peel.txt (its box in mm)
+# -> sheet.jpg, lines.jpg (kiss-cut lines added), blank.jpg (liner with every sticker gone), stickers.npz (one flat mesh per sticker, mm)
 import sys,os,cv2,numpy as np
 im=cv2.imread(sys.argv[1]); out=sys.argv[2]; th=int(sys.argv[3]) if len(sys.argv)>3 else 238; os.makedirs(out,exist_ok=True); mm=im.shape[1]/176.
 def el(r): k=max(1,round(r*mm)); return cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*k+1,2*k+1))
@@ -12,9 +12,14 @@ for k in range(1,n):
     c=max(cv2.findContours(q,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],key=cv2.contourArea); cs.append(c+np.array([[x-P,y-P]]))
 print('stickers:',len(cs))
 sheet=im.copy(); cv2.drawContours(sheet,cs,-1,(206,204,202),max(1,round(.16*mm)),cv2.LINE_AA)
-pt=(144*mm,30*mm); i=[k for k,c in enumerate(cs) if cv2.pointPolygonTest(c,pt,False)>0][0]
-hole=sheet.copy(); cv2.drawContours(hole,cs,i,(216,224,228),-1,cv2.LINE_AA); cv2.drawContours(hole,cs,i,(176,184,190),max(1,round(.2*mm)),cv2.LINE_AA)
-x,y,w,h=cv2.boundingRect(cs[i]); p=round(.6*mm); x0,y0,x1,y1=x-p,y-p,x+w+p,y+h+p
-a=np.zeros(im.shape[:2],np.uint8); cv2.drawContours(a,cs,i,255,-1,cv2.LINE_AA)
-cv2.imwrite(out+'/sheet.jpg',sheet,[1,94]); cv2.imwrite(out+'/hole.jpg',hole,[1,94]); cv2.imwrite(out+'/peel.png',np.dstack([im,a])[y0:y1,x0:x1])
-open(out+'/peel.txt','w').write(' '.join(f'{v/mm:.3f}' for v in(x0,y0,x1,y1)))
+from scipy.spatial import Delaunay
+hole=im.copy(); hole[:]=(247,248,248); o={}
+for k,c in enumerate(cs):
+    cv2.drawContours(hole,cs,k,(214,222,226),-1,cv2.LINE_AA); cv2.drawContours(hole,cs,k,(186,193,198),max(1,round(.18*mm)),cv2.LINE_AA)
+    q=c[:,0].astype(float)/mm; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(np.r_[q,q[:1]],axis=0),axis=1))]; n=max(24,int(s[-1]/.7)); t=np.linspace(0,s[-1],n,endpoint=False); Q=np.r_[q,q[:1]]; B=np.c_[np.interp(t,s,Q[:,0]),np.interp(t,s,Q[:,1])]
+    lo,hi=B.min(0),B.max(0); gx,gy=np.meshgrid(np.arange(lo[0],hi[0],2.5),np.arange(lo[1],hi[1],2.5)); G=np.c_[gx.ravel(),gy.ravel()]; f32=B.astype(np.float32).reshape(-1,1,2)
+    G=G[[cv2.pointPolygonTest(f32,(float(a),float(b)),True)>.9 for a,b in G]]; V=np.r_[B,G]; T=Delaunay(V).simplices; cen=V[T].mean(1); T=T[[cv2.pointPolygonTest(f32,(float(a),float(b)),False)>0 for a,b in cen]]
+    a=V[T]; cr=(a[:,1,0]-a[:,0,0])*(a[:,2,1]-a[:,0,1])-(a[:,1,1]-a[:,0,1])*(a[:,2,0]-a[:,0,0]); T[cr>0]=T[cr>0][:,::-1]; T=T[np.abs(cr)>1e-6]   # y points down in the sheet: this winding faces the viewer
+    o[f'v{k}']=V.astype(np.float32); o[f'f{k}']=T.astype(np.int32)
+np.savez_compressed(out+'/stickers.npz',n=len(cs),**o); cv2.imwrite(out+'/sheet.jpg',im,[1,95]); cv2.imwrite(out+'/lines.jpg',sheet,[1,94]); cv2.imwrite(out+'/blank.jpg',hole,[1,94])
+for k in range(len(cs)): print(k,o[f'v{k}'].mean(0).round(0),len(o[f'v{k}']),end=' | ')
