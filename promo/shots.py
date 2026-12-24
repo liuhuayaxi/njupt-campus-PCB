@@ -216,7 +216,7 @@ def shotS(n=RENDER['S']):
         """-> peel progress 0..1 while on the liner, then seconds since it let go"""
         q=items[k]
         if k==hero: return peel(f,q['t0'],q['t1']),max(0.,f-q['t1'])
-        s=shake(f,k); return s*(.05+.22*(.5+.5*math.sin(q['w'][0]*f+q['w'][2]))**1.5),max(0.,f-q['t1'])
+        s=shake(f,k); return s*(.05+.27*(.5+.5*math.sin(q['w'][0]*f+q['w'][2]))**1.4),max(0.,f-q['t1'])
     def shake(f,k):   # 0..1, starts near the empty crest and spreads outwards while it builds
         d=(items[k]['C']-items[hero]['C']).length; return ease((f-SHAKE0-1.1*d)/(BURST-SHAKE0-1.1*d-2),1.5)**1.2 if f<BURST+4 else 1.
     bend_at=lambda f:1-.75*ease(f/84,1.4)
@@ -239,18 +239,18 @@ def shotS(n=RENDER['S']):
             y,t=state(k,f); C=q['C']+Vector((0,0,.012)); r1,r2,r3,sp=q['r']; o=q['obj']
             if t<=0:
                 p=C; qt=Q((0,0,1),0)
-                if k!=hero and f>SHAKE0: s_=shake(f,k); wa,wb,pa,pb=q['w']; p=C+Vector((.07*math.sin(wb*f+pa),.07*math.sin(wa*f+pb),.05+.05*math.sin(wa*f*1.1+pa)))*s_; qt=Q((0,0,1),2.6*s_*math.sin(wa*f+pa))@Q((1,0,0),1.6*s_*math.sin(wb*f+pb))
+                if k!=hero and f>SHAKE0: s_=shake(f,k); wa,wb,pa,pb=q['w']; p=C+Vector((.10*math.sin(wb*f+pa),.10*math.sin(wa*f+pb),.07+.07*math.sin(wa*f*1.1+pa)))*s_; qt=Q((0,0,1),3.6*s_*math.sin(wa*f+pa))@Q((1,0,0),2.4*s_*math.sin(wb*f+pb))
             else:
                 dp,ax=off(q); am=math.degrees(q['am'])
                 if k==hero:
-                    h=ease(t/44,1.7); z=ease((f-406)/74,2.4); p=(C+dp).lerp(Vector((0,0,9.)),h)+Vector((0,0,1.1*math.sin(math.pi*min(1,t/30)))); th=am*(1-ease(t/36,1.8))-9*math.exp(-t/14)*math.sin(t*.42); qt=Q((0,1,0),-11*sway*(1-z))@Q(ax,th); p=p+Vector((0,-.22*z,(70-8.09-9.)*z+.012*max(0,f-480)))
+                    h=ease(t/44,1.7); z=ease((f-386)/94,2.1); p=(C+dp).lerp(Vector((0,0,9.)),h)+Vector((0,0,1.1*math.sin(math.pi*min(1,t/30)))); th=am*(1-ease(t/36,1.8))-9*math.exp(-t/14)*math.sin(t*.42); qt=Q((0,1,0),-11*sway*(1-z))@Q(ax,th); p=p+Vector((0,-.22*z,(70-8.09-9.)*z+.012*max(0,f-480)))
                 else:
                     # thrown off by the burst: fast, then almost weightless, then gone
                     h=1-math.exp(-t/7.5); dr=Vector((q['C'].x,q['C'].y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hov=Vector((q['C'].x*1.95+n0.x*6.,q['C'].y*.72+n0.y*2.7,1.5+4.5*abs(r3))); p=(C+dp*math.exp(-t/4)).lerp(hov,h)+Vector((n0.x*.022,n0.y*.012,.03*sp))*t
                     go=max(0.,(t-66-rk[k]*.35)/50.)**2.2; p=p+Vector((n0.x*44+r1*7,n0.y*30+r2*6,34*sp))*go; sp_=[0,360,0,-360,360][k%5]; tk=4.5+4*abs(r2); qt=Q((n0.y,-n0.x,0),-8.4*h-70*sp*go)@Q((0,0,1),9*r1*h+.10*r1*t+95*r2*go)@Q((r2,1.,0),6*r3*h+.12*r3*t+80*r1*go-sp_*math.exp(-t/tk))@Q(ax,am*math.exp(-t/5))
             key(o,'location',p,f+1); key(o,'rotation_quaternion',qt,f+1)
-        C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-46)/62,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.9*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wide=Vector((.35*kick,-lerp(74,70,a)-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-172)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
-        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),lerp((tg-pos).length-.4*z1*(1-z2),max(5.,70-9-(70-8.09-9.)*ease((f-406)/74,2.4)),ease((f-396)/12))); key(nl_.data,'energy',7000*(1-ease((f-18)/40))+3000*ease((f-436)/40),f+1); key(st,'location',(26-44*((f%180)/180),-30,18),f+1)
+        C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-46)/62,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.9*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-math.exp(-max(0,f-BURST)/6.5)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-172)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
+        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),lerp((tg-pos).length-.4*z1*(1-z2),max(5.,70-9-(70-8.09-9.)*ease((f-386)/94,2.1)),ease((f-380)/12))); key(nl_.data,'energy',7000*(1-ease((f-18)/40))+3000*ease((f-420)/46),f+1); key(st,'location',(26-44*((f%180)/180),-30,18),f+1)
     return n
 # ---- gold medal: mirror field, frosted relief
 CR=2.25
