@@ -52,7 +52,7 @@ def captions(c,f):
         if a<=f<b: label(c,s,x,y,88,ink,f,a,b)
     o=TITLE
     if f<o: return
-    t=THANKS if CREDITS else 9999; k=eio((f-o)/20); k2=eio((f-t+10)/26); m=lambda u,v:int(k*(u+(v-u)*k2)); sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,m(244,250)),skia.Color(12,20,29,m(226,244)),skia.Color(12,20,29,m(96,160))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
+    t=THANKS if CREDITS else 9999; k=eio((f-o)/20); k2=eio((f-t+10)/26); # (the dark veil itself is laid on in veil(), in floating point, so that it shows no bands)
     text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,t); text(c,'njupt-campus-PCB',X,632,108,'H',WHT,f,o+14,t); wd=F('H',108).measureText('njupt-campus-PCB'); e=eio((f-o-28)/26)*(1-k2)
     red=lambda w_,y: (c.drawRect(skia.Rect.MakeXYWH(X+3,y,w_,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED))),)
     if f<t: text(c,'github.com/liuhuayaxi/njupt-campus-PCB',X+4,758,51,'M',(214,224,234),f,o+30,t)
@@ -68,7 +68,13 @@ def captions(c,f):
             for j,n_ in enumerate(r_): text(c,n_,x+j*250,y,56,'H',WHT,f,d+4+3*j,9999)
             y+=88
         y+=34
+def veil(img,f):
+    """the end cards darken the family behind them, more on the left where the letters are"""
+    if f<TITLE: return img
+    k=eio((f-TITLE)/20); k2=eio((f-THANKS+10)/26) if CREDITS else 0.; m=lambda u,v:k*(u+(v-u)*k2)/255
+    al=np.interp(xx[:1]/W,[0.,.42,.86,1.],[m(244,250),m(226,244),m(96,160),m(96,160)]).astype(np.float32)[...,None]; return img*(1-al)+np.array([29,20,12],np.float32)*al
 def overlay(img,f):
+    img=veil(img,f)
     q=np.zeros((PY,PX,4),np.uint8); s=skia.Surface(q,colorType=skia.kRGBA_8888_ColorType,alphaType=skia.kPremul_AlphaType); c=s.getCanvas(); c.scale(U,U); captions(c,f); s.flushAndSubmit(); q=q.astype(np.float32); return img*(1-q[:,:,3:]/255)+q[:,:,2::-1]
 _ls={}
 def listing(shot):
