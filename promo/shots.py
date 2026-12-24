@@ -424,7 +424,7 @@ def shotJ(n=RENDER['J']):
     glass_ok(); c=camera(); c.data.clip_end=2000; w=world((.42,.50,.60),.55,(.95,.97,1)); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; bowl(col=(.150,.185,.23),R=150)
     ng=lambda a:(setattr(a,'visible_glossy',False),a)[1]
     ng(area('key',(-34,-44,46),(0,2,10),17,58000,(1,.97,.92))); area('rimL',(-46,34,34),(0,6,12),16,24000,(.80,.90,1)); area('rimR',(46,34,34),(0,6,12),16,24000,(.84,.92,1)); ng(area('front',(10,-60,16),(0,0,9),16,9000,(1,.98,.96)))
-    softcard('mc1',(8,-42,7),(0,-9,3),96,34,(1.,.97,.92),1.2); softcard('mc2',(-34,-26,9),(0,-9,3),30,24,(.95,.97,1.),.85)   # the medals mirror these: soft edges, so nothing jumps while they turn
+    softcard('mc1',(8,-42,9.5),(0,-9,3),96,31,(1.,.97,.92),1.2); softcard('mc2',(-34,-26,9),(0,-9,3),30,24,(.95,.97,1.),.85)   # the medals mirror these: soft edges, so nothing jumps while they turn
     pl=simple('riser',(.060,.072,.088,1),.55,spec=.3)
     def group(name,objs,start,land,dur=30):   # everything in the group glides from start to its place, touching down at frame land
         g=bpy.data.objects.new(name,None); bpy.context.collection.objects.link(g)
