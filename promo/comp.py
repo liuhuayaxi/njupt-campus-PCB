@@ -127,8 +127,8 @@ def frame(f):
     if shot=='M6' and k<26: q=eio((k+1)/27,1.6); a=sunset(120+k); g_=np.clip(1-abs(q-.5)*2,0,1); im=a*(1-q)+im*q; im=im+(cv2.GaussianBlur(cv2.resize(im,(W//8,H//8)),(0,0),12).repeat(8,0).repeat(8,1)*.22+np.array([14,30,44],np.float32))*g_
     for s_,p_,n_,e_ in (('E','B',12,1.6),('G','E',12,1.6),('S','L',5,1.),('J','K',11,1.5)):
         if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(RENDER[p_]-1,{'B':RENDER['B'],'E':239,'L':420,'K':KJ}[p_]+k)).astype(np.float32)*(1-q)+im*q
-    if shot=='K' and k<20:   # gold spreads over the print from the middle of the crest
-        old=load('S',min(RENDER['S']-1,480+k)).astype(np.float32); R=-.35+2.1*eio((k+1)/21,1.5); q=np.hypot(xx-W/2,(yy-H/2)*1.1)/(W/2); m=np.clip((R-q)/.42+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m; im+=np.array([70,170,255],np.float32)*(np.exp(-((q-R)/.13)**2)*.30*min(1,(20-k)/6))[...,None]
+    if shot=='K' and k<36:   # gold spreads over the print from the middle of the crest
+        old=load('S',min(RENDER['S']-1,480+k)).astype(np.float32); R=-.35+2.2*eio((k+1)/37,1.15); q=np.hypot(xx-W/2,(yy-H/2)*1.1)/(W/2); m=np.clip((R-q)/.60+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m; im+=np.array([70,170,255],np.float32)*(np.exp(-((q-R)/.13)**2)*.24*min(1,(36-k)/10))[...,None]
     im=im*VIG
     if f>=TITLE: im=overlay(np.clip(im,0,255).astype(np.uint8),f).astype(np.float32)
     if f<14: im*=(f/14)**1.3
