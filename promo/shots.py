@@ -26,7 +26,7 @@ def shotB(n=B_LEN):
     """one take: the aerial has just turned into the board, components rise on their footprints; the signal runs from the south gate to
     Zhanyou square and the camera stops where the real footage was filmed; then daybreak, a flight north, and everything sinks back into the bare board"""
     import city as Y
-    board(); parts=Y.city(1.); c=camera(); w=world((.56,.64,.74),.03,(.9,.94,1)); studio(col=(.40,.47,.55),z=-.75,back=60); bgs=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]
+    board(); parts=Y.city(1.); c=camera(); w=world((.56,.64,.74),.03,(.9,.94,1)); st_=studio(col=(.40,.47,.55),z=-.75,back=60); st_.visible_camera=False; bw=bowl(col=(.40,.47,.55),R=57,z=-.742); bw.visible_diffuse=bw.visible_glossy=bw.visible_transmission=bw.visible_shadow=False; bgs=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]
     nl=[glint('g',(0,9,4.5),(.5,0,0),20,1.6,215),glint('g2',(-9,1,3.5),(0,0,0),2,10,40,(.6,.78,1)),area('moon',(-6,3,6),(0,0,0),5,240,(.50,.66,1))]
     dl=[area('key',(-6,3,7),(0,0,0),3.5,560),area('strip',(5,9,5),(0,0,0),9,420,(1,.95,.88),1.2),area('fill',(3,-9,5),(0,0,0),6,150,(.9,.95,1)),area('wide',(-7,5,16),(0,0,0),8,1500,(1,.98,.95))]
     t=px(866,862); g=px(*Y.GATE); lb=px(786,1136); keep=[]
