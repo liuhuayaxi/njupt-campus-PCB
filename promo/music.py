@@ -139,25 +139,35 @@ for k in range(60): q=k/60; click(fr(bf(1040))+2.*q,.10,230-90*q,.8*np.sin(k*2.3
 add('fx',noise_sweep(2.6,2600,240,.3,.8),fr(bf(1030)),.45)
 for i in range(4): add('fx',noise_sweep(.62,500,4200,.55,.9),fr(1320+60*i)+.03,.75); add('fx',RIM,fr(1320+60*i)+.66,.16)
 add('fx',noise_sweep(1.55,350,8500,.93,.7),fr(1560),.95); u=T(1.35); add('fx',(np.sin(2*np.pi*np.cumsum(220*2**(2*u/1.35))/SR)*.6+np.sin(2*np.pi*np.cumsum(330*2**(2*u/1.35))/SR)*.4)*adsr(len(u),.2,.05),fr(1563),.12)
-for f_ in(1680,1740,1800): add('fx',noise_sweep(.3,3500,900,.12,1.),fr(f_)-.02,.42)
+for a,b,g in((1612,1690,.40),(1742,1782,.30),(1784,1826,.34),(1822,1866,.45)): add('fx',noise_sweep(fr(b-a),260,2400,.5,.8),fr(a),g)   # one long move round the totem
+add('fx',noise_sweep(1.2,1200,6500,.5,.9),fr(112),.22)
 for k in range(176): q=k/176; u=T(.045); add('fx',np.sin(2*np.pi*(1700+2600*q)*(1+.02*rng.normal())*u)*np.exp(-u*110),fr(1863)+q*2.8,.055+.03*q,.7*np.sin(k*1.7))
 u=T(2.8); add('fx',np.sin(2*np.pi*np.cumsum(180*2**(1.2*u/2.8))/SR)*(.5+.5*np.sin(2*np.pi*31*u))*adsr(len(u),.2,.08),fr(1863),.05)
-add('fx',noise_sweep(.7,500,3000,.5,.9),fr(2042),.4); add('fx',noise_sweep(4.6,300,2200,.5,.6),fr(2070),.55)
+add('fx',noise_sweep(3.0,240,2000,.55,.7),fr(2010),.55); add('fx',noise_sweep(5.4,260,1500,.5,.6),fr(2090),.40); add('fx',noise_sweep(1.1,500,5200,.55,.9),fr(2262),.75); add('lead',bell(89,3.),fr(1948),.30,.1)
 # ---- stickers. The tearing noise is driven by the same peel function that bends the sticker: no movement, no sound
 S0=2280
 def tear(a,b,g,pan=0.,jerk=1.,lo=900,hi=9500):
     n=int((b-a+3)/30*SR); t=np.arange(n)/SR; fp=np.arange(0,b-a+3,.1); y=np.array([peel(a+x,a,b,jerk) for x in fp]); v=np.interp(t*30,fp,np.gradient(y,.1)); v=v/v.max(); gr=np.zeros(n); c=np.cumsum(v)*260/SR*(b-a)/30/max(1e-6,v.mean()*(b-a)/30); hit=np.flatnonzero(np.diff(np.floor(c+rng.random(n)*.5))>0)
     gr[hit]=rng.uniform(.3,1.,len(hit))**2; gr=fftconvolve(gr,np.exp(-np.arange(int(.006*SR))/(.0011*SR)))[:n]; x=rng.normal(size=(n,2))*(gr*1.5+.16*v)[:,None]; x=flt(x,'band',[lo,hi],1)+.5*flt(x,'band',[2600,5200],1); x*=(v**.55)[:,None]; w=flt(rng.normal(size=n),'band',[140,420],1)*v**1.4*.6; y_=x+w[:,None]; y_/=np.percentile(np.abs(y_),99.7)+1e-9; add('fx',np.tanh(y_*.9),fr(S0+a),g,pan)
-add('fx',noise_sweep(1.6,700,3200,.3,1.),fr(S0),.40); click(fr(S0+PEEL0-3),.20,900,.2); tear(PEEL0,PEEL1,.40)
+click(fr(S0+PEEL0-3),.20,900,.2); tear(PEEL0,PEEL1,.40)
 u=T(.22); add('fx',(np.sin(2*np.pi*np.cumsum(900-2600*u)/SR)*.4+flt(rng.normal(size=len(u)),'band',[700,6000])*1.2)*np.exp(-u*30),fr(S0+PEEL1),.75)   # the last bit of glue lets go
 t=T(1.); add('fx',flt(rng.normal(size=len(t)),'band',[250,1600])*(np.maximum(0,np.sin(2*np.pi*2.6*t+.4))**2)*np.exp(-t*3.2),fr(S0+PEEL1)+.05,.9); add('fx',noise_sweep(1.1,500,2400,.35,.9),fr(S0+PEEL1),.40)   # and it flaps as it turns over
-for k in range(24): tear(286+.95*k,286+.95*k+15,.070,.8*np.sin(k*2.),.3,1200,9000); pop(fr(S0+301+.95*k),.11,300+26*k,.8*np.sin(k*2.))
-add('fx',noise_sweep(1.1,400,7000,.92,.7),fr(S0+BURST)-1.1,.6); add('fx',noise_sweep(1.6,6500,500,.12,1.),fr(S0+BURST),1.); add('fx',noise_sweep(1.6,300,6000,.96,.8),fr(S0+S_LEN)-1.55,.8)
-for k in range(24): f_=BURST+8+k*1.3; u=T(.25); add('fx',flt(rng.normal(size=len(u)),'band',[600,3800])*np.sin(np.pi*u/.25)**2*(1+np.sin(2*np.pi*rng.uniform(14,26)*u)),fr(S0+f_),.12,.9*np.sin(k*2.6))
+# the rest start to tremble: paper rattling against the liner, faster and louder, over a rising rumble
+n_=int((BURST-SHAKE0)/30*SR); t=np.arange(n_)/SR; u=t/t[-1]; grow=u**1.7
+for k in range(9):
+    ph=2*np.pi*np.cumsum((7+9*u)*rng.uniform(.8,1.25))/SR+rng.uniform(0,6.3); hit=np.maximum(0,np.sin(ph))**14; x=flt(rng.normal(size=n_),'band',[rng.uniform(900,1800),rng.uniform(5000,9500)])*hit*np.clip((u-.09*k)/.25,0,1)*grow; add('fx',x,fr(S0+SHAKE0),.42,rng.uniform(-.8,.8))
+add('fx',np.sin(2*np.pi*np.cumsum(38+34*u)/SR)*grow*(.6+.4*np.sin(2*np.pi*np.cumsum(8+8*u)/SR)),fr(S0+SHAKE0),.55); add('fx',noise_sweep((BURST-SHAKE0)/30,350,9000,.97,.7),fr(S0+SHAKE0),.75)
+for k in range(4): add('drum',CLAP,fr(S0+BURST)-.5+k*.125,.18+.12*k)
+# burst, slow motion, gone
+b_=fr(S0+BURST); u=T(.5); add('fx',np.tanh(flt(rng.normal(size=(len(u),2)),'band',[180,9000],1)*np.exp(-u*13)[:,None]*2.2),b_,.75); add('fx',noise_sweep(1.8,6500,300,.06,1.),b_,.9)
+for k in range(30): u=T(rng.uniform(.16,.34)); d_=u[-1]; add('fx',flt(rng.normal(size=len(u)),'band',[700,5200])*np.sin(np.pi*u/d_)*(1+np.sin(2*np.pi*rng.uniform(18,34)*u)),b_+rng.uniform(0,.75)**1.3,.16,rng.uniform(-.9,.9))
+add('fx',noise_sweep(2.6,240,700,.5,.7),b_+.35,.55); add('fx',noise_sweep(1.5,300,6500,.80,.9),fr(S0+BURST+58),.85); add('fx',noise_sweep(1.7,260,5200,.96,.8),fr(S0+S_LEN)-1.65,.70)
 def ding(t_,g):   # struck metal: inharmonic partials
     u=T(2.6); x=sum(a*np.sin(2*np.pi*f*u*(1+.0006*k))*np.exp(-u*d) for k,(f,a,d) in enumerate(((2093,.5,2.2),(2101,.4,2.3),(3951,.34,3.4),(5588,.26,5.),(7459,.18,7.),(9397,.1,9.)))); add('fx',x*np.minimum(1,u/.001),t_,g,.25)
-ding(fr(2760),.30); ding(fr(2820),.10); ding(fr(2886),.20); ding(fr(2970),.14)
-for f_ in(2895,2930,2970): add('fx',noise_sweep(.7,900,6000,.5,.9),fr(f_),.36)
+ding(fr(2760),.30); ding(fr(2820),.10); ding(fr(2914),.18)
+add('fx',noise_sweep(2.4,300,2600,.45,.8),fr(2866),.45)
+for f_ in(2925,2953,2985): add('fx',noise_sweep(.6,900,6000,.5,.9),fr(f_),.34)
+ding(fr(3060),.16)
 for i in range(10): add('fx',noise_sweep(.7,500,2400,.5,1.),fr(3060+56.5*(i+.5))-.35,.28)
 add('fx',noise_sweep(1.8,350,8000,.94,.7),fr(3620)-1.8,.6)
 # ---- mix

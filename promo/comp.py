@@ -39,12 +39,17 @@ def captions(c,f):
         if e<1: c.drawCircle(X+3+wd*e,680.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
 def overlay(img,f):
     rgba=np.dstack([img[:,:,::-1],np.full(img.shape[:2],255,np.uint8)]).copy(); s=skia.Surface(rgba,colorType=skia.kRGBA_8888_ColorType); captions(s.getCanvas(),f); s.flushAndSubmit(); return rgba[:,:,2::-1].copy()
+_ls={}
+def listing(shot):
+    if shot not in _ls: _ls[shot]={int(os.path.basename(x)[:4]):x for q in FRS[::-1] for x in glob.glob(os.path.join(q,shot,'*.png'))}   # the first folder in PROMO_FRAMES wins
+    return _ls[shot]
 def load(shot,k):
-    foot=shot[0]=='M' or shot[:2]=='R_'; d=os.path.join(BUILD,'foot',shot) if foot else next((os.path.join(q,shot) for q in FRS if os.path.isdir(os.path.join(q,shot))),os.path.join(FRS[-1],shot)); p=f'{d}/{k+1:04d}.jpg' if foot else f'{d}/{k:04d}.png'
-    if not os.path.exists(p):
-        c=sorted(glob.glob(d+'/*.??g'))
-        if not c or '--strict' in sys.argv: raise SystemExit('missing '+p)
-        p=min(c,key=lambda q:abs(int(os.path.basename(q)[:4])-k))
+    if shot[0]=='M' or shot[:2]=='R_':
+        d=os.path.join(BUILD,'foot',shot); p=f'{d}/{k+1:04d}.jpg'
+    else:
+        L=listing(shot)
+        if k not in L and (not L or '--strict' in sys.argv): raise SystemExit(f'missing {shot} {k}')
+        p=L[k] if k in L else L[min(L,key=lambda q:abs(q-k))]
     im=cv2.imread(p); return im if im.shape[1]==W else cv2.resize(im,(W,H),interpolation=cv2.INTER_CUBIC)
 # ---- the aerial turns into the board. Same drone pose as shotB
 POSE=np.array([(.1288,-4.6456,.8259,.2102,.0297,.0006,1594.36),(.1201,-4.8071,.8587,.2115,.0294,.0005,1594.36)]); BW,BH=6.1092,8.8981
@@ -89,6 +94,13 @@ yy,xx=np.mgrid[0:H,0:W].astype(np.float32); VIG=(1-.16*np.clip(((xx/W-.5)**2*1.1
 def bloom(im,amt,th=170):
     s=cv2.resize(im,(W//4,H//4),interpolation=cv2.INTER_AREA).astype(np.float32); m=np.clip((s.max(2,keepdims=True)-th)/(255-th),0,1); red=np.clip((s[:,:,2:]-s[:,:,:1]*1.5)/110,0,1); s=s*m*red
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(W,H))*amt
+def sunset(k): s=min(100.99,k*101/146); q=int(s); z=s-q; return grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',q+1)*z)
+def engrave(k):
+    """the laser line climbs: stone totem above it, white engraving in clear glass below"""
+    im=load('L',k).astype(np.float32); st=load('G',255+k).astype(np.float32); P,T_,L=crystal_cam(k); P,T_=np.array(P),np.array(T_); d=T_-P; D=np.linalg.norm(d); d/=D; r=np.cross(d,[0,0,1.]); r/=np.linalg.norm(r); u=np.cross(r,d); q=np.array([0,0,laser_z(k)+.005])-P; y=H/2-L/36*W*(q@u)/(q@d)
+    if k<LASER0: y=H+60+(y-H-60)*max(0,k/LASER0) if y<H else H+60
+    if k>=LASER1: y=y-(y+80)*eio((k-LASER1+1)/14,1.6)
+    m=np.clip((yy-y)/5+.5,0,1)[...,None]; g=np.clip(im[:,:,1:2]-np.maximum(im[:,:,:1],im[:,:,2:])*1.15,0,255); beams=g*np.array([.42,1.25,.35],np.float32); out=(st+beams)*(1-m)+im*m; dd=np.abs(yy-y)[...,None]; out+=np.array([90,255,120],np.float32)*(np.exp(-(dd/1.5)**2)*.85+np.exp(-dd/22)*.20)*(1 if k<LASER1 else 1-(k-LASER1)/14.); return out
 LUM=np.array([.114,.587,.299],np.float32)
 def grade(im,sat=.80):
     """one calm look for clips from different years: less saturation, soft shoulder, slightly cool shadows and warm lights"""
@@ -110,12 +122,17 @@ def frame(f):
         if a<=f<b: break
     k=f-a
     if shot=='F':
-        top=load('E',239).astype(np.float32); bot=load('F',0).astype(np.float32); y=H*1.02-H*1.06*eio((k-5)/34,1.8); m=np.clip(yy-y+.5,0,1)[...,None]; im=top*(1-m)+bot*m
+        top=load('E',239).astype(np.float32); bot=load('G',0).astype(np.float32); y=H*1.02-H*1.06*eio((k-5)/34,1.8); m=np.clip(yy-y+.5,0,1)[...,None]; im=top*(1-m)+bot*m
         if 4<k<41: d=np.abs(yy-y)[...,None]; im+=np.array([34,52,240],np.float32)*(np.exp(-(d/2.2)**2)*1.1+np.exp(-d/26)*.45)
     elif shot=='M6': im=morph(k)
-    elif shot=='M1': s=k*101/119; q=int(s); z=s-q; im=grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',min(101,q+1))*z)
+    elif shot=='M1': im=sunset(k)
     elif shot=='B': im=take(k+LOCK)
-    else: im=load(shot,min(k,659) if shot=='J' else k).astype(np.float32)
+    elif shot=='L' and k<LASER1+14: im=engrave(k)
+    else: im=load(shot,min(k,RENDER[shot]-1)).astype(np.float32)
+    # overlaps: the outgoing shot keeps running underneath
+    if shot=='M6' and k<26: q=eio((k+1)/27,1.6); a=sunset(120+k); g_=np.clip(1-abs(q-.5)*2,0,1); im=a*(1-q)+im*q; im=im+(cv2.GaussianBlur(cv2.resize(im,(W//8,H//8)),(0,0),12).repeat(8,0).repeat(8,1)*.22+np.array([14,30,44],np.float32))*g_
+    for s_,p_,n_,e_ in (('E','B',12,1.6),('S','L',5,1.),('K','S',14,1.7),('J','K',14,1.7)):
+        if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(RENDER[p_]-1,{'B':RENDER['B'],'L':420,'S':480,'K':300}[p_]+k)).astype(np.float32)*(1-q)+im*q
     im=im*VIG
     if f>=TITLE: im=overlay(np.clip(im,0,255).astype(np.uint8),f).astype(np.float32)
     if f<14: im*=(f/14)**1.3
@@ -130,8 +147,7 @@ if __name__=='__main__':
         if a=='1fps' or len(fs)>8: GM()
         with Pool(min(6,max(1,os.cpu_count()-2))) as pool: pool.map(still,fs,chunksize=1)
         sys.exit()
-    out,wav=sys.argv[1:3]; RG=[int(x) for x in sys.argv[sys.argv.index('--range')+1].split(',')] if '--range' in sys.argv else [0,N,1]; ids=list(range(*RG)); live={s for q in FRS[:-1] if os.path.isdir(q) for s in os.listdir(q)}
-    if '--preview' in sys.argv: held=lambda f:next(s for s,a,b in SEG if a<=f<b); ids=[f if held(f) in live or held(f)[0]=='M' else min(N-1,f//30*30+15) for f in ids]   # shots with a motion draft move, the rest hold one picture a second
+    out,wav=sys.argv[1:3]; RG=[int(x) for x in sys.argv[sys.argv.index('--range')+1].split(',')] if '--range' in sys.argv else [0,N,1]; ids=list(range(*RG))
     size=sys.argv[sys.argv.index('--size')+1] if '--size' in sys.argv else f'{W}:{H}'
     p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r',f'{30/RG[2]:g}','-i','-','-ss',f'{RG[0]/30:.4f}','-i',wav,'-vf',f'scale={size}:out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
     GM()

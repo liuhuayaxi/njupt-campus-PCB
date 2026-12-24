@@ -3,18 +3,18 @@
 import os,re,sys,subprocess,threading,queue,time
 H=os.path.dirname(os.path.abspath(__file__)); A=sys.argv[1:]; opt=lambda k,d:A[A.index(k)+1] if k in A else d
 sys.path.insert(0,H); from plan import *; N=TOTAL
-LEN=dict(B=B_LEN,J=660,F=1); need={}
+LEN=RENDER; need={}
 def want(s,k): need.setdefault(s,set()).add(k)
 if '--fps1' in A:
     for f in range(15,N,30):
         s,a,b=next(x for x in SEG if x[1]<=f<x[2]); k=f-a
         if s=='M6' and k>=72: want('B',min(107,k-72))
-        elif s=='F': want('F',0); want('E',239)
+        elif s=='F': want('G',0); want('E',239)
         elif s=='B': want('B',k+LOCK)
-        elif s[0]!='M': want(s,min(k,LEN.get(s,b-a)-1))
+        elif s[0]!='M': want(s,min(k,LEN[s]-1)); s=='L' and k<LASER1+14 and want('G',255+k)
 elif '--draft' in A:   # motion check: python render.py --draft B:0-1128,S:0-480 --step 2 --scale 50 --spp 6 --out draft
-    for d in opt('--draft','').split(','): s,g=d.split(':'); a,b=map(int,g.split('-')); need[s]=set(range(a,b,int(opt('--step','2'))))
-else: need={s:range(LEN.get(s,b-a)) for s,a,b in SEG if s[0]!='M'}
+    for d in opt('--draft','').split(','): s,g=d.split(':'); a,b=map(int,g.split('-')); need.setdefault(s,set()).update(range(a,b,int(opt('--step','2'))))
+else: need={s:range(n) for s,n in RENDER.items()}
 bl=opt('--blender',''); base=[bl,'-b','-P',os.path.join(H,'shots.py')] if bl else [sys.executable,os.path.join(H,'shots.py')]; W=int(opt('--workers','2')); q=queue.Queue()
 for s in opt('--skip','').split(','): need.pop(s,None)
 for s,ks in sorted(need.items(),key=lambda t:-len(t[1])):
