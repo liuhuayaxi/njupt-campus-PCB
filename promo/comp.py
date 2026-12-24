@@ -28,46 +28,35 @@ def text(c,s,x,y,size,w,col,f,a,b,delay=0,shadow=0):
     c.drawString(s,x,y+(1-e)*size*1.25,ft,p); c.restore()
 X=112
 def captions(c,f,dark=None):
-    if f<120: text(c,'认得出这是哪里吗？',X,956,96,'H',WHT,f,10,114,shadow=1)
-    elif f<300: text(c,'从南门出发，沿走线一路向北',X,962,64,'H',WHT,f,132,226,shadow=1)
-    elif f<420:
-        text(c,'南邮仙林，',X,470,100,'H',INK,f,322,421); text(c,'画成一块电路板',X,600,100,'H',INK,f,322,421,4)
-        text(c,'道路是走线，楼宇是焊盘',X,704,46,'M',INK,f,350,421); text(c,'61 × 89 mm',X,774,46,'M',INK,f,350,421,5)
+    """headline-size type only; no small print"""
+    if f<120: text(c,'认得出这是哪里吗？',X,956,104,'H',WHT,f,10,114,shadow=1)
+    elif f<300: text(c,'从南门出发，沿走线向北',X,956,88,'H',WHT,f,132,232,shadow=1)
+    elif f<420: text(c,'南邮仙林，',X,520,104,'H',INK,f,322,421); text(c,'画成一块电路板',X,656,104,'H',INK,f,322,421,4)
     elif f<600:
         i=(f-420)//60; a=420+60*i; big,sub=[('宿舍楼','画成贴片电阻'),('食堂','画成 SOT-23-5'),('图书馆','画成 QFN 芯片')][i]
         p=skia.Paint(Color=skia.Color(*PANEL)); c.drawRect(skia.Rect.MakeWH(PW*eo((f-420)/12,3.2),H),p)
-        text(c,big,X,560,150,'H',WHT,f,a,a+61,3); text(c,sub,X+4,664,58,'M',GOLD,f,a,a+61,7)
+        text(c,big,X,530,150,'H',WHT,f,a,a+61,3); text(c,sub,X+3,666,84,'H',GOLD,f,a,a+61,7)
     elif f<840 or (f<885 and dark is False):
-        i=min(3,(f-600)//60); a=600+60*i; text(c,'背面，四处校园地标',X,430,50,'M',INK,f,606,900)
-        text(c,['图书馆','南大门','三好亭','图腾柱'][i],X,600,150,'H',INK,f,a,a+61 if i<3 else 900,8)
-    elif f<960:
-        text(c,'图腾柱',X,600,150,'H',WHT,f,700,961); text(c,'还有完整 3D 模型',X,430,50,'M',WHT,f,700,961); text(c,'按约 10 m 总高复原',X+4,700,50,'M',GOLD,f,892,961)
-    elif f<1140:
-        i=(f-960)//60; a=960+60*i; big,sub=[('四组题刻','逐字阳刻'),('16 块浮雕','从东甘霖村到仙林校门'),('一只信鸽','每个部件都能单独编辑')][i]
-        text(c,big,X,560,128,'H',WHT,f,a,a+61,2); text(c,sub,X+4,656,50,'M',GOLD,f,a,a+61,6)
-    elif f<1260:
-        text(c,'水晶内雕',X,520,136,'H',WHT,f,1146,1261); text(c,'10 cm 方块，1:125 缩小',X+4,620,52,'M',WHT,f,1152,1261); text(c,'附 STL、点云与 G-code',X+4,696,52,'M',GOLD,f,1206,1261)
+        i=min(3,(f-600)//60); a=600+60*i; text(c,['图书馆','南大门','三好亭','图腾柱'][i],X,596,170,'H',INK,f,a,a+61 if i<3 else 900,8)
+    elif f<960: text(c,'图腾柱',X,596,170,'H',WHT,f,700,961); text(c,'3D 模型',X+4,728,92,'H',GOLD,f,890,961)
+    elif f<1140: i=(f-960)//60; a=960+60*i; text(c,['四组题刻','16 块浮雕','一只信鸽'][i],X,590,136,'H',WHT,f,a,a+61,2)
+    elif f<1260: text(c,'水晶内雕',X,590,140,'H',WHT,f,1146,1261)
     elif f<1440:
-        i=(f-1260)//60; a=1260+60*i; big,sub=[('细边','提起细框就能换面'),('悬浮','板底悬空约 27 mm'),('双轨','调整间距，横竖通用')][i]
-        text(c,'3D 打印展示架，免螺丝',X,400,50,'M',WHT,f,1266,1441); text(c,big,X,570,150,'H',WHT,f,a,a+61,3); text(c,sub,X+4,672,56,'M',WHT,f,a,a+61,8)
-    elif f<1560:
-        text(c,'还有',X,240,104,'H',INK,f,1446,1561); text(c,'一套贴纸',X,366,104,'H',INK,f,1446,1561,4); text(c,'一张 B5，25 枚',X+3,456,50,'M',INK,f,1462,1561)
-    elif f<1680: text(c,'校园纪念章',X,560,128,'H',WHT,f,1566,1681); text(c,'镜面底，磨砂浮雕',X+4,656,52,'M',WHT,f,1572,1681)
-    elif f<1800:
-        text(c,'文件都能下载',X,350,100,'H',WHT,f,1684,1801)
-        for j,s in enumerate(['嘉立创EDA 工程 4 份','Gerber 制板包 4 份','图腾柱 STL、内雕点云','展示架 3MF、STL','贴纸 PDF，纪念章 SVG']): text(c,s,X+3,464+j*76,50,'M',WHT,f,1700+7*j,1801)
-        text(c,'个人非商用免费',X+3,866,50,'M',GOLD,f,1738,1801)
+        i=(f-1260)//60; a=1260+60*i; big,sub=[('细边','提起细框就换面'),('悬浮','板底悬空 27 mm'),('双轨','横放竖放都能用')][i]
+        text(c,big,X,520,170,'H',WHT,f,a,a+61,3); text(c,sub,X+4,662,88,'H',WHT,f,a,a+61,8)
+    elif f<1560: text(c,'还有',X,260,116,'H',INK,f,1446,1561); text(c,'一套贴纸',X,400,116,'H',INK,f,1446,1561,4)
+    elif f<1680: text(c,'校园纪念章',X,590,132,'H',WHT,f,1566,1681)
+    elif f<1800: text(c,'文件都能',X,520,136,'H',WHT,f,1684,1801); text(c,'免费下载',X,690,136,'H',WHT,f,1684,1801,4)
     else:   # 4 s of the full line-up, then a scrim from the left makes room for the title
         z=9999; o=1912; k=eio((f-o)/18)
         if k>0:
             sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,int(246*k)),skia.Color(12,20,29,int(232*k)),skia.Color(12,20,29,int(60*k))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
-        text(c,'南邮仙林校园文创',X,350,104,'H',WHT,f,o+10,z); text(c,'模型、水晶、PCB、展示架、贴纸、纪念章',X+3,440,44,'M',WHT,f,o+16,z)
-        text(c,'GitHub 搜索',X+3,630,50,'M',GOLD,f,o+28,z); text(c,'njupt-campus-PCB',X,732,92,'H',WHT,f,o+28,z,4)
-        wd=F('H',92).measureText('njupt-campus-PCB'); e=eio((f-o-44)/26)
+        text(c,'南邮仙林校园文创',X,420,112,'H',WHT,f,o+10,z)
+        text(c,'GitHub 搜索',X+3,626,72,'H',GOLD,f,o+24,z); text(c,'njupt-campus-PCB',X,750,100,'H',WHT,f,o+24,z,4)
+        wd=F('H',100).measureText('njupt-campus-PCB'); e=eio((f-o-40)/26)
         if e>0:
-            c.drawRect(skia.Rect.MakeXYWH(X+3,768,wd*e,8),skia.Paint(AntiAlias=True,Color=skia.Color(*RED)))
-            if e<1: c.drawCircle(X+3+wd*e,772,12,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
-        text(c,'画面为三维渲染',X+3,962,36,'M',(190,202,214),f,o+54,z)
+            c.drawRect(skia.Rect.MakeXYWH(X+3,790,wd*e,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED)))
+            if e<1: c.drawCircle(X+3+wd*e,794.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
 def overlay(img,f,dark=None):
     rgba=np.dstack([img[:,:,::-1],np.full(img.shape[:2],255,np.uint8)]).copy(); s=skia.Surface(rgba); captions(s.getCanvas(),f,dark); s.flushAndSubmit(); return rgba[:,:,2::-1].copy()
 def load(shot,k):
