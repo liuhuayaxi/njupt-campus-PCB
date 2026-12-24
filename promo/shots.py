@@ -215,13 +215,93 @@ def shotS2(n=60):
     for f in range(n):
         t=f/(n-1); e=eout(t,1.6); cam_key(c,f+1,(C.x-4.0+.9*e,C.y-10.2,7.4-.6*e),(C.x-1.95,C.y,.8+.85*e),50,5.6,(C.x,C.y-.4,.4+1.6*ease((f-19)/36,2.))); key(s,'location',(C.x+9-9*t,C.y+13,9),f+1)
     return n
-def shotI(n=96):
-    """line-up at true relative scale: 200 mm print, boards on their stands"""
-    root,obs=totem(2.); c=camera(); c.data.clip_end=2000; world((.62,.70,.80),.75,(.95,.97,1)); bowl()
-    root.location=(13.9,8.5,0); area('key',(-20,-28,34),(6,0,6),12,30000,(1,.97,.92)); area('rim',(34,6,26),(8,2,8),12,15000,(.82,.91,1))
-    stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(.6,.2,0),12); stand(*FLOAT_L,'xianlin-library',False,False,(8.9,-3.0,0),4); stand(*PAIR_P,'xianlin-south-gate',True,True,(17.6,-.6,0),-12)
+# ---- gold medal: mirror field, frosted relief
+CR=2.25
+def coin(name='coin'):
+    zf,zr=.115,.150; pr=[(0,zf),(.962*CR,zf),(.968*CR,zr-.012),(.975*CR,zr),(.990*CR,zr),(.997*CR,zr-.008),(CR,zr-.025)]; pr=pr+[(r,-z) for r,z in reversed(pr)]; K=256
+    v=[(0,0,zf)]+[(r*math.cos(k*math.tau/K),r*math.sin(k*math.tau/K),z) for r,z in pr[1:-1] for k in range(K)]+[(0,0,-zf)]; f=[(0,1+k,1+(k+1)%K) for k in range(K)]; m=len(pr)-2
+    for i in range(m-1): f+=[(1+i*K+k,1+(i+1)*K+k,1+(i+1)*K+(k+1)%K,1+i*K+(k+1)%K) for k in range(K)]
+    e=len(v)-1; f+=[(e,1+(m-1)*K+(k+1)%K,1+(m-1)*K+k) for k in range(K)]
+    me=bpy.data.meshes.new(name); me.from_pydata(v,[],f); o=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(o); o.rotation_mode='QUATERNION'
+    if 'medal' in bpy.data.materials: me.materials.append(bpy.data.materials['medal']); return o
+    mt=bpy.data.materials.new('medal'); n=N(nodes(mt)); tc=n('ShaderNodeTexCoord'); sp=n('ShaderNodeSeparateXYZ',{0:tc.outputs['Object']}); nz=n('ShaderNodeSeparateXYZ',{0:tc.outputs['Normal']}).outputs[2]
+    u=n.math('MULTIPLY_ADD',sp.outputs[0],.5/CR,.5); w=n.math('MULTIPLY_ADD',sp.outputs[1],.5/CR,.5); bk=n.math('LESS_THAN',nz,0.); face=n.math('GREATER_THAN',n.math('ABSOLUTE',nz),.9); fu=n.fmix(bk,u,n.math('SUBTRACT',1.,u))
+    uv=n('ShaderNodeCombineXYZ',{0:fu,1:w}).outputs[0]
+    def tx(k):
+        t=[]
+        for s in('front','back'):
+            im=bpy.data.images.load(BUILD+f'coin/{s}_{k}.png'); im.colorspace_settings.name='Non-Color'; t.append(n('ShaderNodeTexImage',{0:uv},image=im,interpolation='Cubic',extension='CLIP').outputs[0])
+        return n.math('MULTIPLY',n.fmix(bk,t[0],t[1]),face)
+    h,a=tx('h'),tx('m'); ang=n.math('ARCTAN2',sp.outputs[1],sp.outputs[0]); reed=n.math('MULTIPLY',n.math('SINE',n.math('MULTIPLY',ang,200.)),n.math('LESS_THAN',n.math('ABSOLUTE',nz),.3))
+    grain=n('ShaderNodeTexNoise',{'Vector':tc.outputs['Object'],'Scale':150.,'Detail':2.}).outputs[0]
+    b=n('ShaderNodeBump',{'Strength':1.,'Distance':.029,'Height':n.math('ADD',n.math('ADD',h,n.math('MULTIPLY',reed,.45)),n.math('MULTIPLY',n.math('MULTIPLY',grain,a),.022))}).outputs[0]
+    p=n('ShaderNodeBsdfPrincipled',{'Base Color':n.mix(a,(1.,.66,.24,1),(1.,.80,.47,1)),'Metallic':1.,'Roughness':n.fmix(a,.075,.40),'Normal':b}).outputs[0]
+    n('ShaderNodeOutputMaterial',{0:p}); me.materials.append(mt); return o
+UP=Q((1,0,0),90)
+def shotK(n=120):
+    c=camera(); world((.42,.50,.60),.55,(.95,.97,1)); studio(col=(.30,.36,.43),z=-6,back=26)
+    area('key',(-8,-10,9),(0,0,0),5,1500,(1,.97,.93)); s=area('strip',(8,-9,4),(0,0,0),1.2,1100,(1,.96,.9),12); area('rim',(6,8,8),(0,0,0),4,900,(.85,.92,1)); area('soft',(-3,-6,11),(0,0,0),6,900,(1,.97,.92))
+    o=coin()
     for f in range(n):
-        t=eout(f/(n-1),2.2); cam_key(c,f+1,lerp((-5.5,-62,12.5),(-.2,-65,11.0),t),lerp((.4,0,9.3),(1.0,0,9.3),t),56)
+        g=f%60; k=ease(g/17,2.3); hold=max(0,(g-14)/46)
+        a=(-360+360*k if f<60 else 180*k)+(-13+24*hold if g>14 or f>=60 else -13*k); a=a if f<60 or g>14 else 180*k+11-24*k
+        key(o,'rotation_quaternion',Q((0,0,1),a)@Q((1,0,0),4*math.sin(f/19))@UP,f+1); key(s,'location',(9-10*(g/60),-9,4),f+1)
+        t=f/(n-1); cam_key(c,f+1,(-1.75,-15.2+.7*t,1.1),(-1.75,0,.02),62,7,(0,0,0))
+    return n
+def shotKP(n=1):
+    """still for the README: both sides"""
+    c=camera(); world((.42,.50,.60),.55,(.95,.97,1)); studio(col=(.30,.36,.43),z=-6,back=26); area('key',(-8,-10,9),(0,0,0),5,1700,(1,.97,.93)); area('strip',(1.5,-13,5.5),(0,0,0),1.2,900,(1,.96,.9),12); area('soft',(-3,-6,11),(0,0,0),6,1100,(1,.97,.92))
+    for x,a,k in((-2.5,-9,0),(2.5,171,1)): o=coin('c%d'%k); o.location=(x,0,0); o.rotation_quaternion=Q((0,0,1),a)@UP
+    cam_key(c,1,(0,-17,.9),(0,0,0),60); return 1
+# ---- totem engraved inside a 100 mm glass cube
+def glass_ok(): s=bpy.context.scene.cycles; s.max_bounces=12; s.transmission_bounces=10; s.glossy_bounces=6; s.transparent_max_bounces=10
+def rbox(name,sx,sy,sz,bev,mat):
+    bpy.ops.mesh.primitive_cube_add(size=1); o=bpy.context.object; o.name=name; o.scale=(sx,sy,sz); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); m=o.modifiers.new('b','BEVEL'); m.width=bev; m.segments=2; m.limit_method='NONE'; o.data.materials.append(mat); return o
+def crystal(loc=(0,0,0),yaw=0.,rad=.0052):
+    """returns (cube, cloud, points): points are in cube-local units, base of the cube at z=0"""
+    g=bpy.data.materials.get('k9')
+    if not g:
+        g=bpy.data.materials.new('k9'); n=N(nodes(g)); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeBsdfGlass',{'Color':(.975,.99,1,1),'Roughness':0.,'IOR':1.517}).outputs[0]})
+        d=bpy.data.materials.new('dots'); n=N(nodes(d)); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfDiffuse',{0:(.9,.95,1,1)}).outputs[0],1:n('ShaderNodeEmission',{0:(.80,.91,1,1),1:.55}).outputs[0]}).outputs[0]}); d.cycles.emission_sampling='NONE'
+    c=rbox('cube',10,10,10,.09,g); c.location=(loc[0],loc[1],loc[2]+5.005); c.rotation_euler=(0,0,math.radians(yaw))
+    P=np.load(BUILD+'crystal/points.npy')/10.-np.array([5,5,0],np.float32); pc=bpy.data.pointclouds.new('cloud'); pc.resize(len(P)); pc.attributes['position'].data.foreach_set('vector',P.astype(np.float32).ravel())
+    at=pc.attributes.get('radius') or pc.attributes.new('radius','FLOAT','POINT'); at.data.foreach_set('value',np.full(len(P),rad,np.float32)); pc.materials.append(bpy.data.materials['dots'])
+    o=bpy.data.objects.new('cloud',pc); bpy.context.collection.objects.link(o); o.location=(loc[0],loc[1],loc[2]+.005); o.rotation_euler=c.rotation_euler; return c,o,P
+def shotL(n=120):
+    """a green laser builds the totem from the deepest layer up, then the cube turns"""
+    global HOOK
+    glass_ok(); c=camera(); world((.42,.50,.60),.35,(.9,.95,1)); bowl(col=(.10,.13,.17)); area('key',(-14,-10,16),(0,0,5),6,900,(.9,.95,1)); area('rim',(12,12,10),(0,0,5),5,1500,(.75,.87,1)); area('edge',(11,-12,6),(0,0,5),1.4,320,(1,.97,.93),12); area('back',(-6,14,9),(0,0,5),2.,700,(.8,.9,1),10)
+    for q in bpy.data.objects:
+        if q.type=='LIGHT': q.visible_transmission=False
+    cube,cl,P=crystal(); M=len(P); beam=emis('beam',(.05,1.,.22,1),7.); beam.cycles.emission_sampling='NONE'; me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); me.materials.append(beam)
+    gl=bpy.data.lights.new('gl','POINT'); gl.color=(.1,1,.3); gl.shadow_soft_size=.3; go=bpy.data.objects.new('gl',gl); bpy.context.collection.objects.link(go); go.visible_glossy=False; go.visible_transmission=False
+    def H_(f):
+        k=int(M*max(0,min(1,(f-3)/64))**1.05); X=P.copy(); X[k:]=(0,0,-40); cl.data.attributes['position'].data.foreach_set('vector',X.ravel()); cl.data.update_tag()
+        me.clear_geometry(); on=3<=f<67; gl.energy=9. if on else 0.
+        if on:
+            rg=np.random.default_rng(f); ii=np.clip(k-rng_i(rg,k),0,M-1); V=[];Fc=[]
+            for q in P[ii]:
+                a=np.array([q[0]*.25,q[1]*.25,24.]); s=.011; b=len(V); V+=[tuple(a+(d*.05,0,0)) for d in(-1,1)]+[tuple(q+(d*s,0,0)) for d in(1,-1)]; Fc.append((b,b+1,b+2,b+3))
+            me.from_pydata(V,[],Fc); go.location=(P[ii[0]][0],P[ii[0]][1],P[ii[0]][2]+.2)
+        me.update()
+    HOOK=H_
+    for f in range(n):
+        t=f/(n-1); a=math.radians(-30+16*t+26*ease((f-62)/58,1.8)); key(c.data,'shift_x',-.17,f+1); d=36.5-2.5*eout(t); cam_key(c,f+1,(d*math.sin(a),-d*math.cos(a),10.2-1.6*t),(0,0,5.0),58)
+    return n
+def rng_i(rg,k): return rg.integers(0,2600,7)
+def shotJ(n=130):
+    """everything together at true relative scale: totem, crystal, all four boards and the shared front, stands, stickers, medals"""
+    glass_ok(); root,obs=totem(2.); c=camera(); c.data.clip_end=2000; world((.62,.70,.80),.75,(.95,.97,1)); bowl()
+    area('key',(-26,-32,38),(2,0,7),13,36000,(1,.97,.92)); area('rim',(36,8,30),(2,4,8),12,15000,(.82,.91,1)); area('front',(8,-46,18),(2,0,4),13,8000,(1,.98,.96))
+    root.location=(.6,11.,0); rz=9.4; r=rbox('riser',23.,9.,rz,.25,simple('riser',(.50,.56,.62,1),.7,spec=.2)); r.location=(15.2,7.6,rz/2)
+    stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-15.8,1.6,0),13); stand(*FLOAT_L,'xianlin-library',False,False,(-5.6,.2,0),7)
+    stand(*LINE_L,'xianlin-sanhao-pavilion',False,False,(9.4,7.2,rz),-6); stand(['半框托架.001','圆盘.001'],'PCB · 展示参考.004','zhanyou-totem',True,True,(21.2,7.4,rz),-12); stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-south-gate',False,False,(8.0,-1.0,0),-5)
+    crystal((20.4,-1.6,0),-24,.0062)
+    o,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','sheet.jpg'),80); P2=P.copy(); P2[:,2]=-.028*P[:,0]**2; setco(o,P2); o.rotation_euler=(math.radians(83),0,math.radians(9)); o.location=(-11.4,13.5,12.45)
+    for x,y,yaw,bk in((-10.6,-6.2,10,0),(.9,-7.2,-3,180)): m=coin('coin%d'%bk); m.location=(x,y,CR+.02); m.rotation_quaternion=Q((0,0,1),yaw)@Q((1,0,0),-7)@Q((0,0,1),bk)@UP
+    for f in range(n):
+        t=f/(n-1); a=eout(t,1.8); d=lerp(91,82,a); e=math.radians(lerp(15.5,13.5,a)); az=math.radians(lerp(-11,-1,a)); tg=(2.9,0,10.3)
+        cam_key(c,f+1,(tg[0]+d*math.sin(az)*math.cos(e),tg[1]-d*math.cos(az)*math.cos(e),tg[2]+d*math.sin(e)),tg,56)
     return n
 if __name__=='__main__':
     a=sys.argv[sys.argv.index('--')+1:]; name=a[0]; opt=dict(zip(a[1::2],a[2::2])); s=reset()

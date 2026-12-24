@@ -90,6 +90,40 @@
 
 > 提示：所有 3MF 均已通过 Bambu Studio 2.9 无支撑试切片与闭合/装配检查，但尚未实机打样；首次打印建议先打一只双轨支脚测试板厚松紧。
 
+## 内雕水晶方块
+
+![战邮图腾柱内雕水晶渲染](previews/crystal.jpg)
+
+图腾柱缩到 80 mm 高，内雕在 100 mm 见方的玻璃里。提供 [缩小版 STL](crystal/totem-in-cube.stl)、[DXF 点云](crystal/totem-points.dxf) 和 [通用 G-code](crystal/totem-engrave.gcode)，坐标系和上机前要核对的参数见 [crystal/README.md](crystal/README.md)。尚未上机打样。
+
+## 贴纸
+
+两套 ISO B5（176 × 250 mm）贴纸，各 25 枚，图案有校名、校门、图书馆、三好亭、战邮图腾柱等。
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="previews/stickers-campus.png" alt="校园版贴纸预览" />
+      <br /><sub>校园版</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="previews/stickers-college.png" alt="电光柔院版贴纸预览" />
+      <br /><sub>电光柔院版</sub>
+    </td>
+  </tr>
+</table>
+
+| 款式 | 净版（交付印刷） | 手剪版（带裁切线） |
+| --- | --- | --- |
+| 校园版 | [campus-b5-print.pdf](stickers/campus-b5-print.pdf) | [campus-b5-handcut.pdf](stickers/campus-b5-handcut.pdf) |
+| 电光柔院版 | [college-b5-print.pdf](stickers/college-b5-print.pdf) | [college-b5-handcut.pdf](stickers/college-b5-handcut.pdf) |
+
+## 校园纪念章
+
+![校园纪念章正反面渲染](previews/coin.jpg)
+
+通体金色，不上色，靠镜面底和磨砂浮雕区分图案。制版稿为单色矢量图，黑色为凸起的磨砂浮雕，白色为镜面底：[正面](coin/front.svg) · [反面](coin/back.svg)。图稿由 [design.py](coin/design.py) 生成。尚未打样，最细线条能否做出以厂家工艺为准。
+
 ## 参考资料
 
 - [南京邮电大学：校园景色](https://www.njupt.edu.cn/17229/list.htm) · [战邮广场启用仪式](https://www.njupt.edu.cn/2022/0930/c53a227307/page.htm) · [战邮广场实景近照](https://cs.njupt.edu.cn/2024/0401/c18787a258741/page.htm)
