@@ -139,7 +139,7 @@ def shotG(n=RENDER['G']):
     """one move: from the framing of the printed totem, in to the mottoes, across the reliefs, up to the dove, back to a front view that the laser then sweeps"""
     c,k,rim=totem_rig(); p0,t0,L0=matchcam(); bg=[x for x in bpy.context.scene.world.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; k.data.size=k.data.size_y=5.
     th0=math.degrees(math.atan2(p0.y-t0.y,p0.x-t0.x)); lg=math.log
-    def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; d=math.hypot(P[0],P[1])*s; return (math.degrees(math.atan2(P[1],P[0])),lg(d),0.,0.,z(T_),z(P),lg(L*1.022))
+    def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; d=math.hypot(P[0],P[1])*s; return (math.degrees(math.atan2(P[1],P[0])),lg(d),0.,-LIFT*s,z(T_),z(P),lg(L))
     K=[(0,(th0,lg((p0-t0).length),t0.x,t0.y,t0.z,p0.z,lg(L0)),0),(70,(-51.,lg(7.1),.72,-.72,4.3,3.1,lg(48)),None),(104,(-43.,lg(6.2),.74,-.70,5.3,4.6,lg(48)),None),(144,(-15.,lg(6.4),.80,.02,2.9,3.0,lg(49)),None),(200,(-56.,lg(9.8),0.,0.,7.7,6.4,lg(50)),None),(255,rel(0),'e')]
     def at(f):
         if f>=255: return rel(f-255)
@@ -293,25 +293,35 @@ def shotKP(n=1):
     cam_key(c,1,(0,-17,.9),(0,0,0),60); return 1
 # ---- totem engraved inside a 100 mm glass cube
 def glass_ok(): s=bpy.context.scene.cycles; s.max_bounces=18; s.transmission_bounces=16; s.glossy_bounces=8; s.transparent_max_bounces=10
-def rbox(name,sx,sy,sz,bev,mat):
-    bpy.ops.mesh.primitive_cube_add(size=1); o=bpy.context.object; o.name=name; o.scale=(sx,sy,sz); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); m=o.modifiers.new('b','BEVEL'); m.width=bev; m.segments=2; m.limit_method='NONE'; o.data.materials.append(mat); return o
-def crystal(loc=(0,0,0),yaw=0.,rad=.0052):
-    """returns (cube, cloud, points): points are in cube-local units, base of the cube at z=0"""
+def rbox(name,sx,sy,sz,bev,mat,seg=2):
+    bpy.ops.mesh.primitive_cube_add(size=1); o=bpy.context.object; o.name=name; o.scale=(sx,sy,sz); bpy.ops.object.transform_apply(location=False,rotation=False,scale=True); m=o.modifiers.new('b','BEVEL'); m.width=bev; m.segments=seg; m.limit_method='NONE'; o.data.materials.append(mat); return o
+def crystal(loc=(0,0,0),yaw=0.,rad=.0042,em=.10,alb=.97):
+    """K9 glass block with flat polished chamfers and a cloud of tiny white fractures. returns (cube, cloud, points): points are in cube-local units, base of the cube at z=0"""
     g=bpy.data.materials.get('k9')
     if not g:
-        g=bpy.data.materials.new('k9'); n=N(nodes(g)); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeMixShader',{0:n('ShaderNodeFresnel',{'IOR':1.40}).outputs[0],1:n('ShaderNodeBsdfRefraction',{'Color':(1,1,1,1),'Roughness':0.,'IOR':1.16}).outputs[0],2:n('ShaderNodeBsdfGlossy',{'Color':(1,1,1,1),'Roughness':0.}).outputs[0]}).outputs[0]})   # optical glass: a low refraction index keeps the side faces from going dark
-        d=bpy.data.materials.new('dots'); n=N(nodes(d)); em=n('ShaderNodeEmission',{0:(1,1,1,1),1:.62}); em.name='em'; n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfDiffuse',{0:(.96,.96,.96,1)}).outputs[0],1:em.outputs[0]}).outputs[0]}); d.cycles.emission_sampling='NONE'
-    c=rbox('cube',10,10,10,.09,g); c.location=(loc[0],loc[1],loc[2]+5.005); c.rotation_euler=(0,0,math.radians(yaw))
-    P=np.load(BUILD+'crystal/points.npy')/10.-np.array([5,5,0],np.float32); pc=bpy.data.pointclouds.new('cloud'); pc.resize(len(P)); pc.attributes['position'].data.foreach_set('vector',P.astype(np.float32).ravel())
-    at=pc.attributes.get('radius') or pc.attributes.new('radius','FLOAT','POINT'); at.data.foreach_set('value',np.full(len(P),rad,np.float32)); pc.materials.append(bpy.data.materials['dots'])
-    o=bpy.data.objects.new('cloud',pc); bpy.context.collection.objects.link(o); o.location=(loc[0],loc[1],loc[2]+.005); o.rotation_euler=c.rotation_euler; return c,o,P
+        g=bpy.data.materials.new('k9'); n=N(nodes(g)); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeBsdfGlass',{'Color':(1,1,1,1),'Roughness':0.,'IOR':1.517}).outputs[0]})
+        d=bpy.data.materials.new('dots'); n=N(nodes(d)); b=n('ShaderNodeAttribute',attribute_name='bright').outputs['Fac']; lv=n('ShaderNodeValue'); lv.name='lv'; lv.outputs[0].default_value=em
+        n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfDiffuse',{0:(alb,alb,alb,1)}).outputs[0],1:n('ShaderNodeEmission',{0:(1,1,1,1),1:n.math('MULTIPLY',b,lv.outputs[0])}).outputs[0]}).outputs[0]}); d.cycles.emission_sampling='NONE'
+    c=rbox('cube',10,10,10,.13,g,1); c.location=(loc[0],loc[1],loc[2]+5.005); c.rotation_euler=(0,0,math.radians(yaw)); c.visible_shadow=False   # no caustics: a shadow-casting block would keep every lamp off the engraving
+    P=np.load(BUILD+'crystal/points.npy')/10.-np.array([5,5,0],np.float32); rg=np.random.default_rng(8); pc=bpy.data.pointclouds.new('cloud'); pc.resize(len(P)); pc.attributes['position'].data.foreach_set('vector',P.astype(np.float32).ravel())
+    s=np.exp(rg.normal(0,.34,len(P))); at=pc.attributes.get('radius') or pc.attributes.new('radius','FLOAT','POINT'); at.data.foreach_set('value',(rad*s).astype(np.float32)); bt=pc.attributes.new('bright','FLOAT','POINT'); bt.data.foreach_set('value',(.5+rg.random(len(P))**4*5).astype(np.float32)); pc.materials.append(bpy.data.materials['dots'])
+    o=bpy.data.objects.new('cloud',pc); bpy.context.collection.objects.link(o); o.location=(loc[0],loc[1],loc[2]+.005); o.rotation_euler=c.rotation_euler; o.visible_shadow=False; return c,o,P
+def softcard(name,loc,to,sx,sy,col,e,cam=False):
+    """a glowing patch that fades out at its edges: seen through and in the glass, never lights the room. returns (strength socket, full strength)"""
+    me=bpy.data.meshes.new(name); me.from_pydata([(-sx/2,-sy/2,0),(sx/2,-sy/2,0),(sx/2,sy/2,0),(-sx/2,sy/2,0)],[],[(0,1,2,3)]); o=bpy.data.objects.new(name,me); bpy.context.collection.objects.link(o); o.location=loc; o.rotation_euler=(Vector(to)-Vector(loc)).to_track_quat('Z','Y').to_euler(); o.visible_diffuse=False; o.visible_shadow=False; o.visible_camera=cam
+    m=bpy.data.materials.new(name); n=N(nodes(m)); q=n('ShaderNodeSeparateXYZ',{0:n('ShaderNodeTexCoord').outputs['Object']}).outputs; fx=n.ramp(n.math('ABSOLUTE',n.math('DIVIDE',q[0],sx/2)),1.,.25); fy=n.ramp(n.math('ABSOLUTE',n.math('DIVIDE',q[1],sy/2)),1.,.20); v=n('ShaderNodeValue'); v.outputs[0].default_value=e
+    n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfTransparent').outputs[0],1:n('ShaderNodeEmission',{0:(*col,1),1:n.math('MULTIPLY',v.outputs[0],n.math('MULTIPLY',fx,fy))}).outputs[0]}).outputs[0]}); m.cycles.emission_sampling='NONE'; me.materials.append(m); return v.outputs[0],e
 def shotL(n=RENDER['L']):
-    """a green laser builds the totem from the deepest layer up; daylight comes on, the camera walks round the clear cube and on to the three stands on the same table, which turn once together"""
+    """a green laser builds the totem from the deepest layer up; soft lamps fade up around the block on its dark table, the camera walks round it, and the room lights come on as it moves and on to the three stands on the same table, which turn once together"""
     global HOOK
-    glass_ok(); c=camera(); w=world((.66,.74,.83),.05,(.96,.98,1)); studio(col=(.47,.54,.61),z=0,back=45); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; X=CUBE_X; hide=lambda a:(setattr(a,'visible_transmission',False),setattr(a,'visible_glossy',False),a)[2]
-    dark=[hide(area('key',(X-14,-10,16),(X,0,5),6,420,(.9,.95,1))),hide(area('rim',(X+12,12,10),(X,0,5),5,900,(.75,.87,1))),hide(area('back',(X-6,14,9),(X,0,5),2.,420,(.8,.9,1),10))]
-    day=[hide(area('wall',(X,20,26),(X,46,8),26,6200,(.96,.98,1))),hide(area('ck',(X-16,-16,22),(X,0,4),9,2300,(1,.99,.97))),hide(area('cr',(X+14,10,14),(X,0,5),6,1500,(.95,.98,1))),area('key',(-13,-15,17),(0,0,4),7,3600,(1,.98,.95)),area('strip',(10,-12,9),(0,0,5),1.6,1300,(1,.95,.88),10),area('drim',(9,12,13),(0,0,5),6,1500,(.86,.93,1))]; cl_=hide(area('sheetlight',(-9,-60,24),(.2,-38,6),12,1.,(1,1,1)))
-    cube,cl,P=crystal((X,0,0)); M=len(P); beam=emis('beam',(.05,1.,.22,1),7.); beam.cycles.emission_sampling='NONE'; me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); bo.location=(X,0,0); me.materials.append(beam); em=bpy.data.materials['dots'].node_tree.nodes['em'].inputs[1]
+    glass_ok(); c=camera(); w=world((.66,.74,.83),.05,(.96,.98,1)); cy=studio(col=(.47,.54,.61),z=0,back=45); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; X=CUBE_X; hide=lambda a:(setattr(a,'visible_transmission',False),setattr(a,'visible_glossy',False),a)[2]
+    fm=bpy.data.materials.new('table'); nn=N(nodes(fm)); dk=nn('ShaderNodeValue'); dk=dk.outputs[0]; nn('ShaderNodeOutputMaterial',{0:nn('ShaderNodeBsdfPrincipled',{'Base Color':nn.mix(dk,(.47,.54,.61,1),(.17,.165,.16,1)),'Roughness':nn.fmix(dk,.9,.55),'Specular IOR Level':nn.fmix(dk,.1,.22)}).outputs[0]}); cy.data.materials.clear(); cy.data.materials.append(fm)
+    dark=[hide(area('key',(X-14,-10,16),(X,0,5),6,420,(.9,.95,1))),hide(area('rim',(X+12,12,10),(X,0,5),5,900,(.75,.87,1)))]
+    lamp=[hide(area('ck',(X-13,-15,19),(X,0,4),6,3600,(1,.985,.96))),hide(area('cr',(X+15,9,13),(X,0,5),5,1700,(.93,.97,1)))]
+    card=[softcard('cl',(X-24,1,8),(X,0,5),44,26,(1.,.93,.86),1.5),softcard('cr2',(X+24,4,8),(X,0,5),40,26,(1.,.955,.93),1.35),softcard('cbl',(X-26,30,9),(X,0,5),30,24,(.90,.94,1.),.75),softcard('cbr',(X+27,28,9),(X,0,5),30,24,(1.,.95,.90),.85),softcard('ct',(X-3,2,27),(X,0,5),20,16,(1.,.98,.95),1.25),softcard('cf',(X+13,-30,12),(X,0,5),10,16,(1.,.97,.93),1.0),
+          softcard('b0',(X,43.8,20),(X,0,20),150,33,(.86,.88,.92),.17,True),softcard('b1',(X-21,41,9.5),(X-14,0,8),46,7,(1.,.93,.84),.50,True),softcard('b2',(X+20,42,12.5),(X+14,0,9),38,5,(.84,.92,1.),.42,True),softcard('b3',(X+3,43,20),(X,0,14),50,9,(.62,.72,.86),.16,True)]
+    day=[area('key',(-13,-15,17),(0,0,4),7,3600,(1,.98,.95)),area('strip',(10,-12,9),(0,0,5),1.6,1300,(1,.95,.88),10),area('drim',(9,12,13),(0,0,5),6,1500,(.86,.93,1)),hide(area('wall',(X+14,16,26),(X+14,46,8),26,6200,(.96,.98,1)))]; cl_=hide(area('sheetlight',(-9,-60,24),(.2,-38,6),12,1.,(1,1,1)))
+    cube,cl,P=crystal((X,0,0)); M=len(P); beam=emis('beam',(.05,1.,.22,1),7.); beam.cycles.emission_sampling='NONE'; me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); bo.location=(X,0,0); me.materials.append(beam); em=bpy.data.materials['dots'].node_tree.nodes['lv'].outputs[0]
     gl=bpy.data.lights.new('gl','POINT'); gl.color=(.1,1,.3); gl.shadow_soft_size=.3; go=bpy.data.objects.new('gl',gl); bpy.context.collection.objects.link(go); go.visible_glossy=False; go.visible_transmission=False
     def H_(f):
         k=int(np.searchsorted(P[:,2],laser_z(f))) if f<LASER1 else M; Y=P.copy(); Y[k:]=(0,0,-60); cl.data.attributes['position'].data.foreach_set('vector',Y.ravel()); cl.data.update_tag(); me.clear_geometry(); on=LASER0<=f<LASER1; gl.energy=9. if on else 0.
@@ -322,12 +332,12 @@ def shotL(n=RENDER['L']):
         me.update()
     HOOK=H_
     S=[stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-12.2,0,0)),stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0,0)),stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(12.4,0,0))]
-    sh,Pn=sheetmesh('sheet',0,0,176,250,print_mat('sheet','lines.jpg'),60); Pn[:,2]=.011*Pn[:,0]**2-.0025*Pn[:,1]**2; setco(sh,Pn); sh.rotation_mode='QUATERNION'; E0=[(a,a.data.energy) for a in dark],[(a,a.data.energy) for a in day]
+    sh,Pn=sheetmesh('sheet',0,0,176,250,print_mat('sheet','lines.jpg'),60); Pn[:,2]=.011*Pn[:,0]**2-.0025*Pn[:,1]**2; setco(sh,Pn); sh.rotation_mode='QUATERNION'; E0=[[(a,a.data.energy) for a in s_] for s_ in(dark,lamp,day)]
     for f in range(n):
-        q=ease((f-90)/44,1.7); bg.default_value=lerp(.05,.42,q); bg.keyframe_insert('default_value',frame=f+1); em.default_value=lerp(.62,.58,q); em.keyframe_insert('default_value',frame=f+1)
-        for a,e in E0[0]: key(a.data,'energy',e*(1-.6*q),f+1)
-        for a,e in E0[1]: key(a.data,'energy',e*q,f+1)
-        Pc,Tc,L=crystal_cam(f); a0,b0=Vector(Pc)+Vector((X,0,0)),Vector(Tc)+Vector((X,0,0)); t=min(1.,(f-180)/240); e=eout(max(0,t),1.5); a1,b1=lerp((-3.2,-57,11.2),(.2,-53.5,10.2),e),Vector((.2,0,4.7)); u=ease((f-146)/110,1.65); pos=a0.lerp(a1,u); tg=b0.lerp(b1,u); cam_key(c,f+1,pos,tg,lerp(L,55,u),lerp(16.,9.,u),(tg-pos).length)
+        q=ease((f-84)/38,1.6); u=ease((f-146)/110,1.65); w_=ease((f-150)/62,1.6); bg.default_value=lerp(lerp(.04,.20,q),.42,w_); bg.keyframe_insert('default_value',frame=f+1); em.default_value=lerp(.30,.14,q); em.keyframe_insert('default_value',frame=f+1); dk.default_value=1-w_; dk.keyframe_insert('default_value',frame=f+1)
+        for (a,e),g in [(t_,1-.8*q) for t_ in E0[0]]+[(t_,q*(1-.35*w_)) for t_ in E0[1]]+[(t_,w_) for t_ in E0[2]]: key(a.data,'energy',e*g,f+1)
+        for v_,e in card: v_.default_value=e*q*(1-.75*w_); v_.keyframe_insert('default_value',frame=f+1)
+        Pc,Tc,L=crystal_cam(f); a0,b0=Vector(Pc)+Vector((X,0,0)),Vector(Tc)+Vector((X,0,0)); t=min(1.,(f-180)/240); e=eout(max(0,t),1.5); a1,b1=lerp((-3.2,-57,11.2),(.2,-53.5,10.2),e),Vector((.2,0,4.7)); pos=a0.lerp(a1,u); tg=b0.lerp(b1,u); cam_key(c,f+1,pos,tg,lerp(L,55,u),lerp(16.,9.,u),(tg-pos).length)
         key(cl_.data,'energy',9000*ease((f-386)/16),f+1)
         for i,(r_,*_) in enumerate(S): aa=ease((f-212-4*i)/190,1.4); key(r_,'rotation_euler',(0,0,math.radians(-9+360*aa)),f+1)
         x,y,D,yaw=sheet_in(f-420); D*=1.1; m=c.rotation_quaternion.to_matrix() if False else Matrix(((tg-pos).normalized().cross(Vector((0,0,1))).normalized(),(tg-pos).normalized().cross(Vector((0,0,1))).normalized().cross((tg-pos).normalized()),-(tg-pos).normalized())).transposed(); key(sh,'location',pos+m@Vector((x*1.0 if f>=394 else 80,y,-D)),f+1); key(sh,'rotation_quaternion',m.to_quaternion()@Q((0,1,0),yaw),f+1)
@@ -337,10 +347,10 @@ def shotJ(n=660):
     """a slow tour past every piece, then the whole line-up. True relative scale: totem, crystal, all four boards and the shared front, stands, stickers, medals"""
     glass_ok(); root,obs=totem(2.); c=camera(); c.data.clip_end=2000; world((.62,.70,.80),.75,(.95,.97,1)); bowl()
     area('key',(-26,-32,38),(2,0,7),13,36000,(1,.97,.92)); area('rim',(36,8,30),(2,4,8),12,15000,(.82,.91,1)); area('front',(8,-46,18),(2,0,4),13,8000,(1,.98,.96))
-    root.location=(.6,11.,0); rz=9.4; r=rbox('riser',23.,9.,rz,.25,simple('riser',(.50,.56,.62,1),.7,spec=.2)); r.location=(15.2,7.6,rz/2)
+    root.location=(.6,11.,0); rz=9.4; r=rbox('riser',23.,9.,rz,.25,simple('riser',(.060,.072,.088,1),.55,spec=.3)); r.location=(15.2,7.6,rz/2)
     stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-15.8,1.6,0),13); stand(*FLOAT_L,'xianlin-library',False,False,(-5.6,.2,0),7)
     stand(*LINE_L,'xianlin-sanhao-pavilion',False,False,(9.4,7.2,rz),-6); stand(['半框托架.001','圆盘.001'],'PCB · 展示参考.004','zhanyou-totem',True,True,(21.2,7.4,rz),-12); stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-south-gate',False,False,(8.0,-1.0,0),-5)
-    crystal((20.4,-1.6,0),-24,.0062)
+    crystal((20.4,-1.6,0),-24,.0050,.07,.74)
     o,P=sheetmesh('sheet',0,0,176,250,print_mat('sheet','sheet.jpg'),80); P2=P.copy(); P2[:,2]=-.028*P[:,0]**2; setco(o,P2); o.rotation_euler=(math.radians(83),0,math.radians(9)); o.location=(-11.4,13.5,12.45)
     for x,y,yaw,bk in((-10.6,-6.2,10,0),(.9,-7.2,-3,180)): m=coin('coin%d'%bk); m.location=(x,y,CR+.02); m.rotation_quaternion=Q((0,0,1),yaw)@Q((1,0,0),-7)@Q((0,0,1),bk)@UP
     G=[((-10.6,-6.2,2.27),(-11.6,-15.2,3.38),50),((-15.8,1.6,5.3),(-18.5,-15.5,7.2),50),((-11.4,13.3,15.6),(-13.5,-13,17.),34),((-5.6,.2,6.2),(-4.6,-18.5,7.6),50),((.6,10.6,14.2),(-3.5,-14.5,10.5),50),((.9,-7.2,2.3),(1.9,-16.2,3.4),50),((8.,-1.,3.9),(7.2,-18.5,5.8),50),((20.4,-1.6,5.),(17.5,-19.5,7.8),50),((21.2,7.4,15.4),(19.6,-11.,17.2),50),((9.4,7.2,13.3),(8.6,-12.5,14.8),50)]
