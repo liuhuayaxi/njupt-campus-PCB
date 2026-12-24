@@ -119,10 +119,13 @@ def bloom(im,amt,th=170):
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(W,H))*amt
 FLY=26; fly_out=lambda t:float(np.exp(.26*max(0,(t+FLY)/FLY)**2.4)); fly_in=lambda t:float(np.exp(-.20*max(0,1-t/FLY)**3.1))   # same speed, 2.4 % a frame, at the join
 def dive(im,s,t,m=9):
-    """scale about the centre with the blur a real shutter would give: s(t) is the zoom at frame t"""
-    out=0.
-    for j in range(m): z=s(t+.55*(j/(m-1)-.5)); out=out+cv2.warpAffine(im,np.float32([[z,0,W*(1-z)/2],[0,z,H*.46*(1-z)]]),(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
-    return out/m
+    """scale about the centre with the blur a real shutter would give: s(t) is the zoom at frame t. Below 1 the borders stay where they are and only the middle is smaller, so nothing from outside the picture is needed"""
+    out=0.; cx,cy=W/2,H*.46; im=im.astype(np.float32)
+    for j in range(m):
+        z=s(t+.55*(j/(m-1)-.5))
+        if z>=1: out=out+cv2.warpAffine(im,np.float32([[z,0,cx*(1-z)],[0,z,cy*(1-z)]]),(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); continue
+        u=(xx-cx)/cx; v=np.where(yy<cy,(yy-cy)/cy,(yy-cy)/(H-1-cy)); q=1/z; out=out+cv2.remap(im,(cx+cx*u*(q-(q-1)*u*u)).astype(np.float32),(cy+np.where(yy<cy,cy,H-1-cy)*v*(q-(q-1)*v*v)).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    return (out/m).astype(np.float32)
 def sunset(k): s=min(100.99,k*101/146); q=int(s); z=s-q; return grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',q+1)*z)
 def engrave(k):
     """the laser line climbs: stone totem above it, white engraving in clear glass below"""
