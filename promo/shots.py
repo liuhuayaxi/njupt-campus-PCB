@@ -127,7 +127,7 @@ def shotE(n=240):
         q=orient(spin+(3.2*(1-settle) if g>=sp else 3.2*k),roll); key(r,'rotation_quaternion',q,f+1)
         for j,o in enumerate(inks): key(o,'hide_render',j!=(i if k>.5 or i==0 else i-1),f+1)
         d=lerp(DP,DL,k) if i==0 else DL if i<3 else lerp(DL,DP,k)
-        sd=asideE(f); cam_key(c,f+1,(0,-d*(1+.15*sd),0),(0,0,0),50); key(c.data,'shift_x',-.10*sd,f+1); key(st,'location',(9-14*(.5-.5*math.cos(math.pi*f/60)),-9,9),f+1)
+        sd=asideE(f); cam_key(c,f+1,(0,-d*(1+.15*sd),0),(0,0,0),50); key(c.data,'shift_x',-.118*sd,f+1); key(st,'location',(9-14*(.5-.5*math.cos(math.pi*f/60)),-9,9),f+1)
     return n
 def pxmatch():
     # screen: board portrait, camera d=28.76, lens 50 -> px per unit
