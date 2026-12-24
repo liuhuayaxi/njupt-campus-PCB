@@ -1,6 +1,7 @@
 """render queue: python render.py [--fps1] [--workers 2] [--spp 16] [--blender PATH]
 --fps1 renders only the frames comp.py needs for one picture per second. Existing frames are skipped, so a run can be resumed.
---reverse works from the last frame backwards: two machines can start at opposite ends and meet in the middle."""
+--reverse works from the last frame backwards: two machines can start at opposite ends and meet in the middle.
+--uhd: 3840x2160, 60 pictures a second, scene-linear EXR (frame numbers then count sixtieths of a second)."""
 import os,re,sys,subprocess,threading,queue,time
 H=os.path.dirname(os.path.abspath(__file__)); A=sys.argv[1:]; opt=lambda k,d:A[A.index(k)+1] if k in A else d
 sys.path.insert(0,H); from plan import *; N=TOTAL
@@ -14,7 +15,7 @@ if '--fps1' in A:
         elif s[0]!='M': want(s,min(k,LEN[s]-1)); s=='L' and k<LASER1+14 and want('G',GEND+k)
 elif '--draft' in A:   # motion check: python render.py --draft B:0-1128,S:0-480 --step 2 --scale 50 --spp 6 --out draft
     for d in opt('--draft','').split(','): s,g=d.split(':'); a,b=map(int,g.split('-')); need.setdefault(s,set()).update(range(a,b,int(opt('--step','2'))))
-else: need={s:range(n) for s,n in RENDER.items()}
+else: need={s:range(n*(2 if '--uhd' in A else 1)) for s,n in RENDER.items()}
 bl=opt('--blender',''); base=[bl,'-b','-P',os.path.join(H,'shots.py')] if bl else [sys.executable,os.path.join(H,'shots.py')]; W=int(opt('--workers','2')); q=queue.Queue()
 for s in opt('--skip','').split(','): need.pop(s,None)
 for s,ks in sorted(need.items(),key=lambda t:-len(t[1])):
@@ -24,6 +25,6 @@ def work():
     while True:
         try: s,ks=q.get_nowait()
         except queue.Empty: return
-        r=subprocess.run(base+['--',s,'--frames',','.join(map(str,ks)),'--spp',opt('--spp','16'),'--scale',opt('--scale','100'),'--out',opt('--out','frames')],capture_output=True,text=True,encoding='utf-8',errors='ignore'); out=r.stdout+r.stderr
+        r=subprocess.run(base+['--',s,'--frames',','.join(map(str,ks)),'--spp',opt('--spp','16'),'--scale',opt('--scale','100'),'--out',opt('--out','frames'),*(['--sub','2','--exr','1','--size','3840x2160'] if '--uhd' in A else [])],capture_output=True,text=True,encoding='utf-8',errors='ignore'); out=r.stdout+r.stderr
         print('\n'.join(l for l in out.splitlines() if re.search(r'^DONE|^GPU|CPU render|Error',l)),flush=True)
 t=time.time(); T=[threading.Thread(target=work) for _ in range(W)]; [x.start() for x in T]; [x.join() for x in T]; print(f'QUEUE DONE {sum(map(len,need.values()))} frames {time.time()-t:.0f}s',flush=True)

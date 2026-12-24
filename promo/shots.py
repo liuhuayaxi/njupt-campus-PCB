@@ -501,11 +501,11 @@ if __name__=='__main__':
     a=sys.argv[sys.argv.index('--')+1:]; name=a[0]; opt=dict(zip(a[1::2],a[2::2])); s=reset()
     if '--scale' in opt: s.render.resolution_percentage=int(opt['--scale'])
     if '--spp' in opt: s.cycles.samples=int(opt['--spp'])
+    if '--size' in opt: s.render.resolution_x,s.render.resolution_y=(int(q) for q in opt['--size'].split('x'))   # before the shot is built: shot G renders a plate of its own
     n=globals()['shot'+name](); linear(); out=BUILD+opt.get('--out','frames')+'/'+name+'/'; os.makedirs(out,exist_ok=True)
     sub=int(opt.get('--sub',1)); s.render.motion_blur_shutter=.45 if sub==1 else .30   # --sub 2: 60 pictures a second; frame numbers then count half frames of the 30 fps timeline
     exr='--exr' in opt; ext='exr' if exr else 'png'   # --exr 1: scene-linear half floats for the HDR master
     if exr: im_=s.render.image_settings; im_.file_format='OPEN_EXR'; im_.color_depth='16'; im_.exr_codec='DWAA'
-    if '--size' in opt: s.render.resolution_x,s.render.resolution_y=(int(q) for q in opt['--size'].split('x'))
     fr=[int(x) for x in opt['--frames'].split(',')] if '--frames' in opt else list(range(0,n*sub,int(opt.get('--step',1)))); t0=time.time()
     for f in fr:
         p=f'{out}{f:04d}.{ext}'
