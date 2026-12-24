@@ -2,10 +2,10 @@
 import math,json,os
 # film segments: (shot, first frame, last frame + 1). B is one continuous take; its first LOCK frames overlap the aerial M6
 LOCK=108; B_LEN=1128; S_LEN=480
-SEG=[('M1',0,120),('M6',120,300),('B',300,1320),('E',1320,1560),('G',1560,1920),('L',1920,2340),('S',2340,2820),('K',2820,3012),('J',3012,3540)]
+SEG=[('M1',0,120),('M6',120,300),('B',300,1320),('E',1320,1560),('G',1560,1980),('L',1980,2400),('S',2400,2880),('K',2880,3072),('J',3072,3600)]
 AT={s:a for s,a,b in SEG}   # film frame at which each shot starts
-RENDER=dict(B=1128,E=240,G=376,L=425,S=500,K=206,J=528)   # frames rendered per shot; anything past the segment overlaps the next one
-TOTAL=3540; TITLE=3412
+RENDER=dict(B=1128,E=240,G=436,L=425,S=500,K=206,J=528)   # frames rendered per shot; anything past the segment overlaps the next one
+TOTAL=3600; TITLE=3472
 B0=300-LOCK    # film frame = B0 + frame of shot B
 # the signal stops at four places. start frame in shot B, frames of real footage, clip name, map pixel the signal waits at
 STOPS=[('南大门','R_gate',190,84,(718,1650)),('教学楼','R_teach',330,82,(718,1330)),('图书馆','R_lib',466,84,(786,1212)),('战邮广场','R_totem',616,72,(866,862))]
@@ -26,11 +26,11 @@ LAND=(225,240,247); CLICK=255
 KJ=192; PRE=108
 PEEL=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'peel.json')))   # progress of the peel, read off a recording of real tape (sounds.py)
 def peel(f,a=PEEL0,b=PEEL1): x=max(0.,min(1.,(f-a)/(b-a)))*(len(PEEL)-1); i=min(len(PEEL)-2,int(x)); return PEEL[i]+(PEEL[i+1]-PEEL[i])*(x-i)
-# ---- totem: rises out of its own printed picture (UP0..UP1), then one orbit upwards. Half way round the camera flies the path of a real drone clip:
-# x y z pitch yaw roll at its first, middle and last frame, solved against the outline of the column and the dove; focal length in px at 1920
-UP0,UP1=12,82; AIR0,AIRN,GEND=190,79,360; AIRF=4732.5
-AIR=[[-20.7664, 32.5954, 14.5683, 0.2173, 2.6279, 0.011], [-18.5273, 27.8924, 14.3737, 0.2443, 2.6289, 0.0171], [-16.3727, 23.4306, 14.2044, 0.2792, 2.6309, 0.0103]]
-def air_pose(k): u=k/39.; w=((u-1)*(u-2)/2,-u*(u-2),u*(u-1)/2); return [sum(a*b for a,b in zip(w,c)) for c in zip(*AIR)]
+# ---- totem: rises out of its own printed picture (UP0..UP1), then one full turn, climbing and closing in, until the camera meets the path of the real clip
+# (R_totem played backwards, so it climbs from the motto to the dove); x y z pitch yaw at both ends of that path, focal length in px at 1920
+UP0,UP1=12,82; REAL0,REALN,GEND=262,72,420; REALF=3053.
+REAL=(.8001,-8.614,5.8119,-.1240,-.1191),(1.956,-8.2501,5.3026,.1462,-.2596)
+def real_pose(i): k=1.02-.84*i/REALN; return [a+(b-a)*k for a,b in zip(*REAL)]
 # ---- crystal: the clear block is there first (GLASS frames to fade in), then the laser climbs layer by layer and turns the stone inside it into engraving
 GLASS=16; LASER0,LASER1=20,92; CUBE_X=-36.; LIFT=-5+5/1.517   # where the axis of the engraving appears to be, seen through the front face (n=1.517)
 def laser_z(f): return 1.0+8.02*max(0.,min(1.,(f-LASER0)/(LASER1-LASER0)))**.96

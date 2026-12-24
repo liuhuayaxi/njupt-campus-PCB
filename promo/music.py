@@ -1,4 +1,4 @@
-# original score + sound design, synthesised from scratch (120 BPM, 59 bars): python music.py OUT.wav
+# original score + sound design, synthesised from scratch (120 BPM, 60 bars): python music.py OUT.wav
 import sys,numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
@@ -47,11 +47,11 @@ def noise_sweep(d,f0,f1,pk=.6,q=.6):
     u=np.linspace(0,1,n); return out*np.where(u<pk,(u/pk)**2.2,((1-u)/(1-pk))**1.6)[:,None]
 def impact(g=1.):
     t=T(2.6); s=np.sin(2*np.pi*(36*t+38/9*(1-np.exp(-9*t))))*np.exp(-t*2.1); n=flt(rng.normal(size=(len(t),2)),'low',2600)*np.exp(-t*5)[:,None]*.45; return (np.tanh(s*1.6)[:,None]+n)*g*.7
-# ---- harmony: 59 bars of 2 s. Sections follow the edit in plan.py
+# ---- harmony: 60 bars of 2 s. Sections follow the edit in plan.py
 F_=dict(b=41,c=[53,57,60,67],s=[65,67,69,72,77,79]); C_=dict(b=36,c=[52,55,60,62],s=[64,67,72,74,76,79]); D_=dict(b=38,c=[53,57,62,64],s=[62,65,69,74,76,77]); B_=dict(b=34,c=[53,58,62,69],s=[65,69,70,74,77,81])
-fr=lambda f:f/30.; BAR=59; LOOP=[F_,C_,D_,B_]; bf=lambda f:B0+f   # bf: frame of shot B -> film frame
-PR=[B_,F_, D_,D_,B_, D_,D_,B_,F_,C_,D_,B_,F_,C_,C_]+[F_,C_,D_,B_,F_,C_,C_]+[LOOP[i%4] for i in range(4)]+[D_,B_,F_,C_,B_,C_]+[C_,D_,B_]+[F_,C_,B_,C_]+[D_,D_,B_,B_,F_,C_,D_,C_]+[F_,B_,D_,C_,C_]+[LOOP[i%4] for i in range(5)]+[C_,F_]
-AIR={0,1}; TENSE={2,3,4}; RUN=set(range(5,15)); FULL=set(range(15,26))|set(range(35,39))|{44,45,46}|set(range(52,57)); HALF=set(range(28,35)); SOFT={26,27,43,47,48,49,50,51,57,58}; HUSH={39,40,41,42}
+fr=lambda f:f/30.; BAR=60; LOOP=[F_,C_,D_,B_]; bf=lambda f:B0+f   # bf: frame of shot B -> film frame
+PR=[B_,F_, D_,D_,B_, D_,D_,B_,F_,C_,D_,B_,F_,C_,C_]+[F_,C_,D_,B_,F_,C_,C_]+[LOOP[i%4] for i in range(4)]+[D_,B_,F_,C_,D_,B_,C_]+[C_,D_,B_]+[F_,C_,B_,C_]+[D_,D_,B_,B_,F_,C_,D_,C_]+[F_,B_,D_,C_,C_]+[LOOP[i%4] for i in range(5)]+[C_,F_]
+AIR={0,1}; TENSE={2,3,4}; RUN=set(range(5,15)); FULL=set(range(15,26))|set(range(36,40))|{45,46,47}|set(range(53,58)); HALF=set(range(28,36)); SOFT={26,27,44,48,49,50,51,52,58,59}; HUSH={40,41,42,43}
 ARP=[0,2,4,1,3,5,2,4,0,3,5,1,4,2,5,3]; MA=[(0,72),(.75,74),(1.5,77),(2.5,81),(3,79)]; MB=[(0,79),(.75,77),(1.5,74),(3,72)]; MC=[(0,81),(1.5,79),(2.5,77),(3.25,74)]
 assert len(PR)==BAR,len(PR)
 def key_(m,g=1.):   # soft felt piano: a few decaying partials with a little hammer noise
@@ -81,12 +81,12 @@ for b,ch in enumerate(PR):
         add('lead',key_(ch['b']+12),t0,.42 if b in AIR else .2,-.2)
     if full:
         for p,m in (MA if b%4 in(0,2) else MB if b%4==1 else MC): add('lead',bell(m),t0+p*BT,.42,-.15)
-    if b in(29,31,33,48,50): add('lead',bell(84,2.4),t0,.28,.2); add('lead',bell(81,2.),t0+1.,.22,-.2)
+    if b in(29,31,34,49,51): add('lead',bell(84,2.4),t0,.28,.2); add('lead',bell(81,2.),t0+1.,.22,-.2)
     if full:
         for q in range(4): kicks.append(t0+q*BT); add('drum',hat(.11),t0+(q+.5)*BT,.36)
         for q in(1,3): add('drum',CLAP,t0+q*BT,.62)
         for k in range(16): add('drum',hat(.028),t0+k*.125,.16 if k%4 else .08,.3*(-1)**k)
-        if b in(18,21,25,38,46,55):
+        if b in(18,21,25,39,47,56):
             for k in range(4): add('drum',CLAP,t0+1.5+k*.125,.22+.1*k)
     elif b in HALF:
         kicks+=[t0,t0+.75]; add('drum',CLAP,t0+1.,.6)
@@ -94,17 +94,17 @@ for b,ch in enumerate(PR):
     elif b in RUN:
         kicks+=[t0]+([t0+1.] if b>8 else [])
         for k in range(8): add('drum',hat(.03),t0+k*.25,.06+.012*(b-5),.3*(-1)**k)
-    elif b in SOFT and b<57:
+    elif b in SOFT and b<58:
         kicks.append(t0)
         for k in range(8): add('drum',hat(.03),t0+k*.25,.09 if k%2 else .05,.3*(-1)**k)
 for k in kicks: add('kick',KICK,k,.86)
-kicks.append(114.); add('kick',KICK,114.,.86)
+kicks.append(116.); add('kick',KICK,116.,.86)
 # ---- duck the band while the real place is on screen, and under the peel
 duck=np.ones(N+SR*4)
 def window(a,b,g,ra=.25,rb=.3):
     i0,i1,i2,i3=(int(max(0,v)*SR) for v in(a,a+ra,b-rb,b)); w=np.ones(len(duck)); w[i0:i1]=np.linspace(1,g,i1-i0); w[i1:i2]=g; w[i2:i3]=np.linspace(g,1,i3-i2); duck[:]*=w
 for nm,cl,b,n,_ in STOPS: window(fr(bf(b+IN+HOLD-4)),fr(bf(b+n)),.30)
-window(fr(G0+AIR0+6),fr(G0+AIR0+AIRN-8),.34); window(fr(S0+PEEL0-14),fr(S0+PEEL1+6),.62)
+window(fr(G0+REAL0+IN+HOLD-4),fr(G0+REAL0+REALN),.34); window(fr(S0+PEEL0-14),fr(S0+PEEL1+6),.62)
 # ---- ambience of the real places: breeze and birds, a fountain at the gate
 def breeze(d,g=1.):
     n=int(d*SR); e=np.interp(np.arange(n),np.linspace(0,n,9),rng.uniform(.5,1.,9)); return flt(rng.normal(size=(n,2)),'band',[220,1500],1)*(e*np.minimum(1,np.minimum(np.arange(n),n-np.arange(n))/(.35*SR)))[:,None]*g
@@ -116,7 +116,7 @@ add('fx',breeze(4.6),0,.26); [bird(t_,.05,p) for t_,p in((.7,-.6),(1.6,.5),(2.7,
 for nm,cl,b,n,_ in STOPS:
     a,z=fr(bf(b+2)),fr(bf(b+n)); add('fx',breeze(z-a+.3),a,.30); [bird(a+x*(z-a),.055,p) for x,p in((.28,-.5),(.50,.6),(.72,-.1))]
     if cl=='R_gate': n_=int((z-a+.2)*SR); add('fx',flt(rng.normal(size=(n_,2)),'high',2600,1)*(np.minimum(1,np.minimum(np.arange(n_),n_-np.arange(n_))/(.4*SR)))[:,None],a,.045)
-add('fx',breeze(AIRN/30+.2),fr(G0+AIR0),.34); [bird(fr(G0+AIR0+f_),.055,q_) for f_,q_ in((22,-.5),(41,.5),(55,-.1))]
+add('fx',breeze(REALN/30+.2),fr(G0+REAL0),.30); [bird(fr(G0+REAL0+f_),.055,q_) for f_,q_ in((20,-.5),(38,.6),(54,-.1))]
 # ---- sound design
 def hum(d,f=100.):
     t=T(d); return (np.sign(np.sin(2*np.pi*f*t))*.25+np.sin(2*np.pi*f*t)+.5*np.sin(2*np.pi*3*f*t))*(1+.35*np.sin(2*np.pi*7*t))
@@ -145,8 +145,8 @@ def stone(t_,g,f=62.):   # something heavy set upright
     u=T(1.1); x=np.sin(2*np.pi*(f*u+5*(1-np.exp(-14*u))))*np.exp(-u*5.5)+.35*np.sin(2*np.pi*f*3.1*u)*np.exp(-u*16)+.5*flt(rng.normal(size=len(u)),'band',[180,1500])*np.exp(-u*34); add('fx',x,t_,g)
 d_=fr(UP1-UP0); n_=int(d_*SR); u=np.arange(n_)/SR; q_=u/d_; add('fx',flt(rng.normal(size=(n_,2)),'band',[70,420],1)*(q_**1.6*(1-np.clip((q_-.94)/.06,0,1)))[:,None],fr(G0+UP0),.95)   # it grinds up out of the board
 add('fx',np.sin(2*np.pi*np.cumsum(58+46*q_**1.5)/SR)*q_**1.4*np.minimum(1,(1-q_)/.05),fr(G0+UP0),.34); add('fx',noise_sweep(d_,2600,240,.72,.8),fr(G0+UP0),.40); stone(fr(G0+UP1-1),.85)
-for a,b,g in((104,200,.55),(260,356,.55)): add('fx',noise_sweep(fr(b-a),260,2600,.5,.7),fr(G0+a),g)   # the orbit
-add('fx',noise_sweep(.9,600,7500,.45,.8),fr(G0+AIR0)-.08,.55); add('fx',noise_sweep(.9,7000,500,.55,.8),fr(G0+AIR0+AIRN)-.80,.50); add('lead',bell(81,2.6),fr(G0+AIR0+4),.24,.1); add('lead',bell(74,2.2),fr(G0+AIR0+AIRN-8),.18,-.1)
+for a,b,g in((104,264,.60),(330,420,.50)): add('fx',noise_sweep(fr(b-a),260,2600,.5,.7),fr(G0+a),g)   # the orbit
+zip_(fr(G0+REAL0),.30); u=T(fr(HOLD+4)); add('fx',hum(len(u)/SR)*adsr(len(u),.1,.15),fr(G0+REAL0+IN-2),.030); zip_(fr(G0+REAL0+IN+HOLD),.34); zip_(fr(G0+REAL0+REALN-BACK),.34); add('lead',bell(81,2.6),fr(G0+REAL0+IN),.20,.1)
 add('fx',noise_sweep(1.2,1200,6500,.5,.9),fr(112),.22)
 add('lead',bell(93,2.4),fr(L0+3),.16,.2); add('lead',bell(88,2.4),fr(L0+7),.12,-.2)   # the glass is there
 d_=fr(LASER1-LASER0)

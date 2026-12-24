@@ -96,32 +96,28 @@ def bloom(im,amt,th=170):
     s=cv2.resize(im,(W//4,H//4),interpolation=cv2.INTER_AREA).astype(np.float32); m=np.clip((s.max(2,keepdims=True)-th)/(255-th),0,1); red=np.clip((s[:,:,2:]-s[:,:,:1]*1.5)/110,0,1); s=s*m*red
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(W,H))*amt
 def sunset(k): s=min(100.99,k*101/146); q=int(s); z=s-q; return grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',q+1)*z)
-def unfold(k):
-    """the real square spreads out from the foot of the totem, stays while the drone flies, and is drawn back in"""
-    i=k-AIR0; im=load('G',k).astype(np.float32); real=grade(load('R_air',i).astype(np.float32)); p=air_pose(i); f_=AIRF; d=np.array([math.sin(p[4])*math.cos(p[3]),math.cos(p[4])*math.cos(p[3]),-math.sin(p[3])]); r=np.cross(d,[0,0,1.]); r/=np.linalg.norm(r); u=np.cross(r,d); q=np.array([0,0,2.2])-np.array(p[:3]); cx=W/2+f_*(q@r)/(q@d); cy=H/2-f_*(q@u)/(q@d)
-    a=eio(i/20,1.7); b=eio((AIRN-1-i)/20,1.7); R=2500.*min(a,b); rr=np.hypot(xx-cx,(yy-cy)*1.35); w=26+.05*R; m=np.clip((R-rr)/w+.5,0,1)[...,None]; m=m*m*(3-2*m); g=min(1.,R/300)*min(1.,max(0.,(2500-R)/400)); out=im*(1-m)+real*m
-    e=np.abs(rr-R)[...,None]; return out+np.array([80,178,255],np.float32)*(np.exp(-(e/5.)**2)*.9+np.exp(-e/70)*.30)*g
 LUM=np.array([.114,.587,.299],np.float32)
 def grade(im,sat=.80):
     """one calm look for clips from different years: less saturation, soft shoulder, slightly cool shadows and warm lights"""
     y=(im@LUM)[...,None]; x=np.clip((y+(im-y)*sat)/255,0,1); x=x*x*(3-2*x)*.45+x*.55; x=x/(1+.12*x)*1.09; t=x.mean(2,keepdims=True); return np.clip(x+(1-t)**2*np.array([.020,.006,-.006],np.float32)+t**2*np.array([-.020,.002,.016],np.float32),0,1)*255
 def redline(im,x,g=1.,tilt=0.):
     d=np.abs(xx-x-tilt*(yy-H/2))[...,None]; im+=np.array([60,70,255],np.float32)*(np.exp(-(d/1.7)**2)*1.25*g)+np.array([22,30,235],np.float32)*(np.exp(-d/9)*.55*g+np.exp(-d/60)*.20*g); return im
+def reveal(im,clip,i,n):
+    """frame i of n: the red line opens the real place, filmed from the same camera position, and closes it again"""
+    real=grade(load(clip,(n-1-i) if clip=='R_totem' else i).astype(np.float32)); L,R=wipe(i,n); L*=W; R*=W; L,R=(W-R,W-L) if clip=='R_teach' else (L,R); m=(np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1))[...,None]; im=im*(1-m)+real*m
+    for e in (L,R):
+        if 0<e<W: im=redline(im,e,1. if i<IN+HOLD else 1.25)
+    return im
 def take(k):
-    """the board shot; at each stop the red line opens the real place, filmed from the same camera position"""
-    im=load('B',k).astype(np.float32); im=bloom(im,.42)
+    im=bloom(load('B',k).astype(np.float32),.42)
     for nm,clip,b,n,_ in STOPS:
-        i=k-b
-        if 0<=i<n:
-            real=load(clip,(n-1-i) if clip=='R_totem' else i).astype(np.float32); real=grade(real); L,R=wipe(i,n); L*=W; R*=W; flip=clip=='R_teach'; L,R=(W-R,W-L) if flip else (L,R); m=np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1); m=m[...,None]; im=im*(1-m)+real*m
-            for e in (L,R):
-                if 0<e<W: im=redline(im,e,1. if i<IN+HOLD else 1.25)
+        if 0<=k-b<n: im=reveal(im,clip,k-b,n)
     return im
 def frame(f):
     for shot,a,b in SEG:
         if a<=f<b: break
     k=f-a
-    if shot=='G' and AIR0<=k<AIR0+AIRN: im=unfold(k)
+    if shot=='G' and REAL0<=k<REAL0+REALN: im=reveal(load('G',k).astype(np.float32),'R_totem',k-REAL0,REALN)
     elif shot=='M6': im=morph(k)
     elif shot=='M1': im=sunset(k)
     elif shot=='B': im=take(k+LOCK)

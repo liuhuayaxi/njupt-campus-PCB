@@ -169,7 +169,7 @@ def hermite(K,f):
     return [A*(2*s**3-3*s*s+1)+m*h*(s**3-2*s*s+s)+B_*(3*s*s-2*s**3)+q*h*(s**3-s*s) for A,B_,m,q in zip(a[1],b[1],tan(i),tan(i+1))]
 def shotG(n=RENDER['G']):
     """the printed totem turns out to be a shadow: seen straight from above it swells out of the board and stands up, while the lamp sinks at half the
-    angle, so the shadow stays exactly on the print. Then one orbit, always upwards; for AIRN frames the camera flies the path of a real drone clip"""
+    angle, so the shadow stays exactly on the print. Then one full turn round the column, climbing and closing in; for REALN frames the camera flies the path of a real clip"""
     root,obs=totem(); c=camera(); c.data.clip_end=2000; w=world((.62,.70,.80),.75,(.93,.96,1)); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; fl=bowl(); fl.visible_shadow=False; lg=math.log
     R=Vector((math.sin(PHI),math.cos(PHI),0)); A_=Vector((-math.cos(PHI),math.sin(PHI),0)); art=8.8981/890; zc,zb=6.75,.17; K_=(zc-zb)/(447*art)   # board units -> totem units
     u0=(299-305)*art*K_-Vector((.723,-.723,0)).dot(R); v0=(445-755)*art*K_-zb; Cb=-R*u0-A_*v0; psi=90-math.degrees(PHI)
@@ -182,20 +182,20 @@ def shotG(n=RENDER['G']):
     bpy.context.scene.cycles.transparent_max_bounces=64
     LD=300.; sl=bpy.data.lights.new('sun','SPOT'); sl.spot_size=math.radians(6.); sl.spot_blend=.75; sl.shadow_soft_size=1.5; sl.color=(1.,.955,.90); so=bpy.data.objects.new('sun',sl); bpy.context.collection.objects.link(so)
     k1=area('key',(0,0,1),(0,0,0),5.,0); k2=area('key2',(0,0,1),(0,0,0),5.5,0,(1,.97,.92)); rim=area('rim',(14,4,13),(0,0,6),6,0,(.80,.90,1)); parts=[o for o in b.children]
-    def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; a=Vector((P[0]*s,P[1]*s,z(P)-z(T_))); return [math.degrees(math.atan2(a.y,a.x))+360,math.degrees(math.asin(a.z/a.length)),lg(a.length),0.,-LIFT*s,z(T_),lg(L),0.]
-    def air(k): q=air_pose(k); P=Vector(q[:3]); d=ray(q); D=(P-Vector((0,0,7.2))).length; tg=P+d*D; return [math.degrees(math.atan2(-d.y,-d.x)),math.degrees(math.asin(-d.z)),lg(D),*tg,lg(AIRF*36/1920),math.degrees(q[5])]
+    def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; a=Vector((P[0]*s,P[1]*s,z(P)-z(T_))); return [math.degrees(math.atan2(a.y,a.x))-360,math.degrees(math.asin(a.z/a.length)),lg(a.length),0.,-LIFT*s,z(T_),lg(L),0.]
+    def air(k): q=real_pose(k); P=Vector(q[:3]); d=ray(q); D=8.55; tg=P+d*D; return [math.degrees(math.atan2(-d.y,-d.x))-360,math.degrees(math.asin(-d.z)),lg(D),*tg,lg(REALF*36/1920),0.]
     dif=lambda F,x:[(q-p_)/.5 for p_,q in zip(F(x),F(x+.5))]; at=lambda az,el,d,t,L:[az,el,lg(d),*t,lg(L),0.]
-    K=[(0,at(-math.degrees(PHI),90,DP*K_,Cb-up*(T*K_/2),50),[0.]*8),(64,at(-14,46,31,A_*2.7+up*2.2,48),None),(100,at(13,20,29,A_*1.7+up*4.5,48),None),(140,at(48,8,30,A_*.4+up*5.7,56),None),(AIR0,air(0),dif(air,0)),(AIR0+AIRN-1,air(AIRN-1),dif(air,AIRN-1.5)),(314,at(191,17,35,up*7.0,75),None),(GEND,rel(0),dif(rel,0))]
+    K=[(0,at(-math.degrees(PHI),90,DP*K_,Cb-up*(T*K_/2),50),[0.]*8),(64,at(-58,46,31,A_*2.7+up*2.2,48),None),(100,at(-86,20,29,A_*1.7+up*4.5,48),None),(142,at(-118,5,25,up*4.6,50),None),(182,at(-216,8,20,up*4.6,52),None),(224,at(-346,10,13.5,up*4.7,55),None),(REAL0,air(0),dif(air,0)),(REAL0+REALN,air(REALN),dif(air,REALN-.5)),(GEND,rel(0),dif(rel,0))]
     for f in range(n):
-        v=rel(f-GEND) if f>=GEND else air(f-AIR0) if AIR0<=f<AIR0+AIRN else hermite(K,f); az,el=math.radians(v[0]),math.radians(v[1]); D=math.exp(v[2]); tg=Vector(v[3:6]); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el))); uv=Vector((-math.sin(el)*math.cos(az),-math.sin(el)*math.sin(az),math.cos(el)))
-        cam_key(c,f+1,tg+e*D,tg,math.exp(v[6]),lerp(16.,6.3,ease((f-20)/60)) if f<AIR0 else 11.,(tg+e*D-Vector((0,0,min(tg.z,7.)))).length if f>64 else D,up=uv,roll=v[7])
+        v=rel(f-GEND) if f>=GEND else air(f-REAL0) if REAL0<=f<=REAL0+REALN else hermite(K,f); az,el=math.radians(v[0]),math.radians(v[1]); D=math.exp(v[2]); tg=Vector(v[3:6]); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el))); uv=Vector((-math.sin(el)*math.cos(az),-math.sin(el)*math.sin(az),math.cos(el)))
+        cam_key(c,f+1,tg+e*D,tg,math.exp(v[6]),lerp(16.,6.3,ease((f-20)/60)) if f<REAL0+REALN else lerp(6.3,16.,ease((f-REAL0-REALN)/50)),(tg+e*D-Vector((0,0,min(tg.z,7.)))).length-.6 if f>64 else D,up=uv,roll=v[7])
         th=90*ease((f-UP0)/(UP1-UP0),1.75); be=math.radians(90-th); dl=lerp(.015,1.,ease((f-UP0+4)/(UP1-UP0)*1.15,1.5)); key(fold,'rotation_quaternion',Q(R,-(90-th)),f+1); key(fold,'location',(0,0,.80*dl*math.sin(be)+.004),f+1); key(flat,'scale',(1,dl,1),f+1); vkey(op,ease((f-4)/16,1.6),f+1)
         al=math.radians(90-th/2); l=-A_*math.cos(al)+up*math.sin(al); tgt=A_*3.4; key(so,'location',tgt+l*LD,f+1); key(so,'rotation_euler',l.to_track_quat('Z','Y').to_euler(),f+1); o_=ease((f-124)/52,1.6); key(sl,'energy',lerp(85000,270000,ease((f-10)/60,1.5))*(LD/70)**2*(1-o_),f+1)
         bg.default_value=lerp(lerp(.75,.09,ease((f-6)/52,1.5)),.62,o_); bg.keyframe_insert('default_value',frame=f+1)
-        q=ease((f-272)/64,1.6)
-        for lt,da,pw in((k1,54,2900*o_*(1-q)),(k2,-44,3600*q)): a=az+math.radians(da); kp=Vector((14*math.cos(a),14*math.sin(a),13.5)); key(lt,'location',kp,f+1); key(lt,'rotation_euler',(Vector((0,0,5.6))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(lt.data,'energy',pw,f+1)
+        q=ease((f-REAL0-REALN+14)/64,1.6)
+        for lt,da,pw in((k1,54,3800*o_*(1-q)),(k2,-44,3600*q)): a=az+math.radians(da); kp=Vector((14*math.cos(a),14*math.sin(a),13.5)); key(lt,'location',kp,f+1); key(lt,'rotation_euler',(Vector((0,0,5.6))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(lt.data,'energy',pw,f+1)
         a=az+math.radians(152); key(rim,'location',(14*math.cos(a),14*math.sin(a),13),f+1); key(rim,'rotation_euler',(Vector((0,0,6))-Vector((14*math.cos(a),14*math.sin(a),13))).to_track_quat('-Z','Y').to_euler(),f+1); key(rim.data,'energy',lerp(900*ease((f-40)/40),3600,o_),f+1)
-        off=f>=AIR0+AIRN//2; key(fl,'location',(0,0,0 if off else -T*K_-.02),f+1)
+        off=f>=REAL0+53; key(fl,'location',(0,0,0 if off else -T*K_-.02),f+1)
         for o in parts+[cut]: key(o,'hide_render',off,f+1)
         for o in obs: key(o,'hide_render',f<4,f+1)
     return n
