@@ -139,7 +139,7 @@ for k in range(60): q=k/60; click(fr(bf(1040))+2.*q,.10,230-90*q,.8*np.sin(k*2.3
 add('fx',noise_sweep(2.6,2600,240,.3,.8),fr(bf(1030)),.45)
 for i in range(4): add('fx',noise_sweep(.62,500,4200,.55,.9),fr(1320+60*i)+.03,.75); add('fx',RIM,fr(1320+60*i)+.66,.16)
 add('fx',noise_sweep(1.55,350,8500,.93,.7),fr(1560),.95); u=T(1.35); add('fx',(np.sin(2*np.pi*np.cumsum(220*2**(2*u/1.35))/SR)*.6+np.sin(2*np.pi*np.cumsum(330*2**(2*u/1.35))/SR)*.4)*adsr(len(u),.2,.05),fr(1563),.12)
-for a,b,g in((1612,1690,.40),(1742,1782,.30),(1784,1826,.34),(1822,1866,.45)): add('fx',noise_sweep(fr(b-a),260,2400,.5,.8),fr(a),g)   # one long move round the totem
+for a,b,g in((1610,1682,.38),(1712,1752,.26),(1752,1806,.32),(1806,1864,.42)): add('fx',noise_sweep(fr(b-a),260,2400,.5,.8),fr(a),g)   # one long move round the totem
 add('fx',noise_sweep(1.2,1200,6500,.5,.9),fr(112),.22)
 for k in range(176): q=k/176; u=T(.045); add('fx',np.sin(2*np.pi*(1700+2600*q)*(1+.02*rng.normal())*u)*np.exp(-u*110),fr(1863)+q*2.8,.055+.03*q,.7*np.sin(k*1.7))
 u=T(2.8); add('fx',np.sin(2*np.pi*np.cumsum(180*2**(1.2*u/2.8))/SR)*(.5+.5*np.sin(2*np.pi*31*u))*adsr(len(u),.2,.08),fr(1863),.05)

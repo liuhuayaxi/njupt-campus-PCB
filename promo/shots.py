@@ -140,7 +140,7 @@ def shotG(n=RENDER['G']):
     c,k,rim=totem_rig(); p0,t0,L0=matchcam(); bg=[x for x in bpy.context.scene.world.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; k.data.size=k.data.size_y=5.
     th0=math.degrees(math.atan2(p0.y-t0.y,p0.x-t0.x)); lg=math.log
     def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; d=math.hypot(P[0],P[1])*s; return (math.degrees(math.atan2(P[1],P[0])),lg(d),0.,0.,z(T_),z(P),lg(L*1.022))
-    K=[(0,(th0,lg((p0-t0).length),t0.x,t0.y,t0.z,p0.z,lg(L0)),0),(92,(-50.,lg(6.9),.72,-.72,4.3,3.1,lg(48)),None),(132,(-43.,lg(6.1),.74,-.70,5.3,4.6,lg(48)),None),(172,(-14.,lg(6.3),.80,.02,2.9,3.0,lg(49)),None),(214,(-58.,lg(9.6),0.,0.,7.7,6.4,lg(50)),None),(255,rel(0),'e')]
+    K=[(0,(th0,lg((p0-t0).length),t0.x,t0.y,t0.z,p0.z,lg(L0)),0),(70,(-51.,lg(7.1),.72,-.72,4.3,3.1,lg(48)),None),(104,(-43.,lg(6.2),.74,-.70,5.3,4.6,lg(48)),None),(144,(-15.,lg(6.4),.80,.02,2.9,3.0,lg(49)),None),(200,(-56.,lg(9.8),0.,0.,7.7,6.4,lg(50)),None),(255,rel(0),'e')]
     def at(f):
         if f>=255: return rel(f-255)
         i=max(j for j,q in enumerate(K) if q[0]<=f); a,b=K[i],K[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
@@ -148,7 +148,7 @@ def shotG(n=RENDER['G']):
         m0,m1=tan(i),tan(i+1); return [a[1][c_]*(2*s**3-3*s*s+1)+m0[c_]*h*(s**3-2*s*s+s)+b[1][c_]*(3*s*s-2*s**3)+m1[c_]*h*(s**3-s*s) for c_ in range(7)]
     for f in range(n):
         th,ld,x,y,z,cz,ll=at(f); a=math.radians(th); d=math.exp(ld); tg=Vector((x,y,z)); pos=Vector((x+d*math.cos(a),y+d*math.sin(a),cz)); near=1-ease((d-7)/14,1.5); cam_key(c,f+1,pos,tg,math.exp(ll),lerp(16.,3.2,near) if d<40 else 16.,(tg-pos).length)
-        ka=a-math.radians(40-2*near); kp=Vector((13.5*math.cos(ka),13.5*math.sin(ka),lerp(17,12.5,near))); key(k,'location',kp,f+1); key(k,'rotation_euler',(Vector((0,0,lerp(5.,z,near)))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(k.data,'energy',lerp(4400,3000,near),f+1); bg.default_value=lerp(.75,.95,near); bg.keyframe_insert('default_value',frame=f+1)
+        ka=a-math.radians(40+24*near); kp=Vector((13.5*math.cos(ka),13.5*math.sin(ka),lerp(17,13.,near))); key(k,'location',kp,f+1); key(k,'rotation_euler',(Vector((0,0,lerp(5.,z,near)))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(k.data,'energy',lerp(4400,2700,near),f+1); bg.default_value=lerp(.75,.62,near); bg.keyframe_insert('default_value',frame=f+1)
     return n
 # ---- 3D-printed stands (objects come straight from stands/minimal-stands.blend, mm -> 0.1 unit)
 def stand(names,ref,back,front,portrait,loc=(0,0,0),yaw=0.,x0=0.):
