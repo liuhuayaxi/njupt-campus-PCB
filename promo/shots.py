@@ -327,9 +327,9 @@ def shotL(n=RENDER['L']):
         q=ease((f-90)/44,1.7); bg.default_value=lerp(.05,.42,q); bg.keyframe_insert('default_value',frame=f+1); em.default_value=lerp(.62,.58,q); em.keyframe_insert('default_value',frame=f+1)
         for a,e in E0[0]: key(a.data,'energy',e*(1-.6*q),f+1)
         for a,e in E0[1]: key(a.data,'energy',e*q,f+1)
-        Pc,Tc,L=crystal_cam(f); a0,b0=Vector(Pc)+Vector((X,0,0)),Vector(Tc)+Vector((X,0,0)); t=min(1.,(f-180)/240); e=eout(max(0,t),1.5); a1,b1=lerp((-3.2,-57,11.2),(.2,-53.5,10.2),e),Vector((.2,0,4.7)); u=ease((f-158)/78,2.1); pos=a0.lerp(a1,u); tg=b0.lerp(b1,u); cam_key(c,f+1,pos,tg,lerp(L,55,u),lerp(16.,9.,u),(tg-pos).length)
+        Pc,Tc,L=crystal_cam(f); a0,b0=Vector(Pc)+Vector((X,0,0)),Vector(Tc)+Vector((X,0,0)); t=min(1.,(f-180)/240); e=eout(max(0,t),1.5); a1,b1=lerp((-3.2,-57,11.2),(.2,-53.5,10.2),e),Vector((.2,0,4.7)); u=ease((f-146)/110,1.65); pos=a0.lerp(a1,u); tg=b0.lerp(b1,u); cam_key(c,f+1,pos,tg,lerp(L,55,u),lerp(16.,9.,u),(tg-pos).length)
         key(cl_.data,'energy',9000*ease((f-386)/16),f+1)
-        for i,(r_,*_) in enumerate(S): aa=ease((f-206-4*i)/196,1.35); key(r_,'rotation_euler',(0,0,math.radians(-9+360*aa)),f+1)
+        for i,(r_,*_) in enumerate(S): aa=ease((f-212-4*i)/190,1.4); key(r_,'rotation_euler',(0,0,math.radians(-9+360*aa)),f+1)
         x,y,D,yaw=sheet_in(f-420); D*=1.1; m=c.rotation_quaternion.to_matrix() if False else Matrix(((tg-pos).normalized().cross(Vector((0,0,1))).normalized(),(tg-pos).normalized().cross(Vector((0,0,1))).normalized().cross((tg-pos).normalized()),-(tg-pos).normalized())).transposed(); key(sh,'location',pos+m@Vector((x*1.0 if f>=394 else 80,y,-D)),f+1); key(sh,'rotation_quaternion',m.to_quaternion()@Q((0,1,0),yaw),f+1)
     return n
 def rng_i(rg,k): return rg.integers(0,2600,7)

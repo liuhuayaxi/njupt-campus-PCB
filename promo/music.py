@@ -143,7 +143,7 @@ for a,b,g in((1612,1690,.40),(1742,1782,.30),(1784,1826,.34),(1822,1866,.45)): a
 add('fx',noise_sweep(1.2,1200,6500,.5,.9),fr(112),.22)
 for k in range(176): q=k/176; u=T(.045); add('fx',np.sin(2*np.pi*(1700+2600*q)*(1+.02*rng.normal())*u)*np.exp(-u*110),fr(1863)+q*2.8,.055+.03*q,.7*np.sin(k*1.7))
 u=T(2.8); add('fx',np.sin(2*np.pi*np.cumsum(180*2**(1.2*u/2.8))/SR)*(.5+.5*np.sin(2*np.pi*31*u))*adsr(len(u),.2,.08),fr(1863),.05)
-add('fx',noise_sweep(3.0,240,2000,.55,.7),fr(2010),.55); add('fx',noise_sweep(5.4,260,1500,.5,.6),fr(2090),.40); add('fx',noise_sweep(1.1,500,5200,.55,.9),fr(2262),.75); add('lead',bell(89,3.),fr(1948),.30,.1)
+add('fx',noise_sweep(3.8,240,1800,.55,.7),fr(2004),.50); add('fx',noise_sweep(5.4,260,1500,.5,.6),fr(2090),.40); add('fx',noise_sweep(1.1,500,5200,.55,.9),fr(2262),.75); add('lead',bell(89,3.),fr(1948),.30,.1)
 # ---- stickers. The tearing noise is driven by the same peel function that bends the sticker: no movement, no sound
 S0=2280
 def tear(a,b,g,pan=0.,jerk=1.,lo=900,hi=9500):
