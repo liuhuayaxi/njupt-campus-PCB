@@ -4,11 +4,17 @@ import sys,os,cv2,numpy as np
 im=cv2.imread(sys.argv[1]); out=sys.argv[2]; th=int(sys.argv[3]) if len(sys.argv)>3 else 238; os.makedirs(out,exist_ok=True); mm=im.shape[1]/176.
 def el(r): k=max(1,round(r*mm)); return cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*k+1,2*k+1))
 ink=(im.min(2)<th).astype(np.uint8); b=round(2*mm); ink[:b]=ink[-b:]=0; ink[:,:b]=ink[:,-b:]=0
-n,lab,st,_=cv2.connectedComponentsWithStats(cv2.dilate(ink,el(1.25))); cs=[]
+n,lab,st,_=cv2.connectedComponentsWithStats(cv2.dilate(ink,el(1.25))); cs=[]; big={}
+for a,b in ((0,34),(34,60)):   # the name and the motto are brush lettering with wide gaps: keep each line in one piece
+    ks=[k for k in range(1,n) if a*mm<=st[k][1]+st[k][3]/2<b*mm and st[k][0]+st[k][2]/2<118*mm]
+    if ks:
+        for k in ks[1:]: lab[lab==k]=ks[0]
+        ys,xs=np.where(lab==ks[0]); st[ks[0]]=[xs.min(),ys.min(),np.ptp(xs)+1,np.ptp(ys)+1,len(xs)]; big[ks[0]]=1
+        for k in ks[1:]: st[k][4]=0
 for k in range(1,n):
     x,y,w,h,ar=st[k]
     if ar<60*mm*mm: continue
-    P=round(6*mm); q=np.pad((lab[y:y+h,x:x+w]==k).astype(np.uint8),P); q=cv2.morphologyEx(q,cv2.MORPH_CLOSE,el(2.)); q=(cv2.GaussianBlur(q.astype(np.float32),(0,0),.6*mm)>.5).astype(np.uint8)
+    P=round(12*mm); q=np.pad((lab[y:y+h,x:x+w]==k).astype(np.uint8),P); q=cv2.morphologyEx(q,cv2.MORPH_CLOSE,el(5. if k in big else 2.)); q=(cv2.GaussianBlur(q.astype(np.float32),(0,0),.6*mm)>.5).astype(np.uint8)
     c=max(cv2.findContours(q,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_NONE)[0],key=cv2.contourArea); cs.append(c+np.array([[x-P,y-P]]))
 print('stickers:',len(cs))
 sheet=im.copy(); cv2.drawContours(sheet,cs,-1,(206,204,202),max(1,round(.16*mm)),cv2.LINE_AA)
