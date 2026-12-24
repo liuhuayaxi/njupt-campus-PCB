@@ -140,7 +140,7 @@ def shotP(n=240):
     c=desk(); S=[stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-12.2,0,0)),stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0,0)),stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(12.4,0,0))]
     for f in range(n):
         for i,(r,*_) in enumerate(S): a=ease((f-14-4*i)/205,1.35); key(r,'rotation_euler',(0,0,math.radians(-24+16*eout(f/40)+360*a)),f+1)
-        t=eout(f/(n-1),1.5); cam_key(c,f+1,lerp((-2.5,-54,10.8),(.2,-50,9.8),t),(.2,0,4.7),55)
+        t=eout(f/(n-1),1.5); cam_key(c,f+1,lerp((-2.5,-56,11.),(.2,-53.5,10.2),t),(.2,0,4.7),55)
     return n
 # ---- sticker sheet
 HOOK=None
@@ -188,14 +188,14 @@ def shotS(n=360):
         for k,(o,C,sa,sb,sz,ce) in enumerate(items):
             r1,r2,r3,sp=rnd[k]
             if k==hero:
-                h=ease((f-84)/54,2.); z=ease((f-292)/72,2.6); p=lerp(C+Vector((0,0,.02)),Vector((0,0,9.)),h); p=p+Vector((0,0,51.2*z)); q=Q((0,1,0),-16*math.sin(math.pi*h)+(-13*sway*(1-z)))@Q((1,0,0),10*math.sin(math.pi*h)); fl=h
+                h=ease((f-84)/54,2.); z=ease((f-292)/72,2.6); p=lerp(C+Vector((0,0,.02)),Vector((0,0,9.)),h); p=p+Vector((0,0,52.6*z)); q=Q((0,1,0),-16*math.sin(math.pi*h)+(-13*sway*(1-z)))@Q((1,0,0),10*math.sin(math.pi*h)); fl=h
             else:
                 t0=150+rk[k]*.9; h=eout((f-t0)/44,3.); dr=Vector((C.x,C.y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hov=Vector((C.x*1.95+n0.x*6.,C.y*.80+n0.y*3.2,1.5+4.5*abs(r3)))
                 if f<t0: h=0.
                 b0=262+rk[k]*.6; x=max(0.,(f-b0)/64.); go=x**2.3; p=lerp(C+Vector((0,0,.02)),hov,h)+Vector((0,0,.35*math.sin(f/17+k)))*h; p=p+Vector((n0.x*44+r1*7,n0.y*30+r2*6,34*sp))*go
                 q=Q((n0.y,-n0.x,0),-(14*h*(1-.4*h))-70*sp*go)@Q((0,0,1),(7*r1)*h+95*r2*go)@Q((0,1,0),6*r3*h+80*r1*go); fl=h
             key(o,'location',p,f+1); key(o,'rotation_quaternion',q,f+1); sa.value=bd*(1-min(1,fl*3)); sa.keyframe_insert('value',frame=f+1); sb.value=min(1.4,(.55*fl+(1.1*min(1,max(0,(f-266)/40)) if k!=hero else 0))); sb.keyframe_insert('value',frame=f+1)
-        cam_key(c,f+1,(0,-lerp(72,67,a)-2*ease((f-150)/60),0),(0,0,0),50); key(st,'location',(26-44*((f%180)/180),-30,18),f+1)
+        cam_key(c,f+1,(0,-lerp(74,70,a)-0*ease((f-150)/60),0),(0,0,0),50); key(st,'location',(26-44*((f%180)/180),-30,18),f+1)
     return n
 # ---- gold medal: mirror field, frosted relief
 CR=2.25
