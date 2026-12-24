@@ -127,16 +127,17 @@ def shotG4(n=60): return close(n,(-5.6,-9.5,6.0),(-2.2,-10.8,6.6),(-.1,0,8.35),(
 def shotH(n=120):
     """pull the board apart into its Gerber layers, side by side"""
     c=camera(); world((.62,.70,.80),.60,(.95,.97,1)); studio(z=-7.2,back=45)
-    area('key',(-14,-16,13),(4,0,0),7,5200,(1,.98,.95)); area('strip',(-9,-12,2),(6,0,0),2,2600,(1,.94,.86),12); area('rim',(18,6,10),(5,0,0),6,1500,(.86,.93,1)); glint('goldlight',(-24,1,1),(4,0,0),14,10,2600,(1,.96,.9))
-    r=bpy.data.objects.new('r',None); bpy.context.collection.objects.link(r); r.rotation_mode='QUATERNION'; r.location=(4.6,0,0)
+    area('key',(-14,-16,13),(4,0,0),7,5200,(1,.98,.95)); area('strip',(-9,-12,2),(6,0,0),2,2600,(1,.94,.86),12); area('rim',(18,6,10),(5,0,0),6,1500,(.86,.93,1)); glint('goldlight',(-22,6,1),(5,0,0),24,12,5200,(1,.96,.9))
+    r=bpy.data.objects.new('r',None); bpy.context.collection.objects.link(r); r.rotation_mode='QUATERNION'; r.location=(5.2,0,0)
     fr4=simple('fr4dark',(.40,.33,.19,1),.7)
-    L=[('silk',M_ink(),7.0),('mask',M_white(),3.5),('gold',M_gold(),0.),('body',fr4,-3.5),('backmask',M_white(),-7.),('b_xianlin-south-gate',M_ink(),-7.)]
+    ink=simple('inkmatte',INK,.9,spec=.05)
+    L=[('silk',ink,8.2),('mask',M_white(),4.1),('gold',M_gold(),0.),('body',fr4,-4.1),('backmask',M_white(),-8.2),('b_xianlin-south-gate',ink,-8.2)]
     ob=[(npmesh(k,m,r),z) for k,m,z in L]
     for f in range(n):
         t=f/(n-1)
         for i,(o,z) in enumerate(ob): key(o,'location',(0,0,z*eout((f-6)/40,3.6)),f+1)
-        key(r,'rotation_quaternion',Q((0,0,1),lerp(-28,-50,eout((f-4)/44,3))-5*t)@R0,f+1)
-        cam_key(c,f+1,(0,-34,3.2),(0,0,.1),44)
+        key(r,'rotation_quaternion',Q((0,0,1),lerp(-30,-57,eout((f-4)/44,3))-5*t)@R0,f+1)
+        cam_key(c,f+1,(0,-36,3.2),(0,0,.1),44)
     return n
 def shotI(n=96):
     """line-up at true relative scale: 200 mm print next to 89 mm boards"""
