@@ -163,17 +163,17 @@ class Pulse:
         s.len=s.L[-1]; v=[];f=[];uv=[]
         for i,p in enumerate(P):
             d=(P[min(i+1,len(P)-1)]-P[max(i-1,0)]).normalized(); q=Vector((-d.y,d.x,0))*w
-            v+=[p+q,p-q]; uv+=[s.L[i]]*2
+            v+=[p+q*2.6,p-q*2.6]; uv+=[s.L[i]]*2
             if i: k=2*i; f.append((k-2,k-1,k+1,k))
         me=bpy.data.meshes.new('ribbon'); me.from_pydata([(a.x,a.y,T/2+.0024) for a in v],[],f)
-        at=me.attributes.new('u','FLOAT','POINT'); at.data.foreach_set('value',uv)
+        at=me.attributes.new('u','FLOAT','POINT'); at.data.foreach_set('value',uv); a2=me.attributes.new('side','FLOAT','POINT'); a2.data.foreach_set('value',[1.,-1.]*len(P))
         s.mat=m=bpy.data.materials.new('pulse'); n=N(nodes(m))
         u=n('ShaderNodeAttribute',attribute_name='u').outputs['Fac']; h=n('ShaderNodeValue'); h.name='head'; g=n('ShaderNodeValue'); g.name='gain'; g.outputs[0].default_value=1
         s.h,s.g=h.outputs[0],g.outputs[0]
         x=n.math('DIVIDE',n.math('SUBTRACT',s.h,u),tail); on=n.math('GREATER_THAN',x,0.)
-        I=n.math('MULTIPLY',n.math('MULTIPLY',n.math('POWER',2.718,n.math('MULTIPLY',x,-1.)),on),s.g)
-        e=n('ShaderNodeEmission',{0:RED,1:n.math('MULTIPLY',I,2.6)}).outputs[0]
-        n('ShaderNodeOutputMaterial',{0:n('ShaderNodeMixShader',{0:n.math('MINIMUM',n.math('MULTIPLY',I,4.),1.),1:n('ShaderNodeBsdfTransparent').outputs[0],2:e}).outputs[0]})
+        I=n.math('MULTIPLY',n.math('MULTIPLY',n.math('POWER',2.718,n.math('MULTIPLY',x,-1.)),on),s.g); sd=n.math('ABSOLUTE',n('ShaderNodeAttribute',attribute_name='side').outputs['Fac']); core=n.math('POWER',2.718,n.math('MULTIPLY',n.math('MULTIPLY',sd,sd),-9.)); halo=n.math('MULTIPLY',n.math('POWER',n.math('SUBTRACT',1.,sd),2.),.22); I=n.math('MULTIPLY',I,n.math('ADD',core,halo))
+        e=n('ShaderNodeEmission',{0:n.mix(n.math('MULTIPLY',core,.16),(1.,.018,.006,1),(1.,.42,.26,1)),1:n.math('MULTIPLY',I,2.1)}).outputs[0]
+        n('ShaderNodeOutputMaterial',{0:n('ShaderNodeMixShader',{0:n.math('MINIMUM',n.math('MULTIPLY',I,1.6),1.),1:n('ShaderNodeBsdfTransparent').outputs[0],2:e}).outputs[0]})
         me.materials.append(m); o=bpy.data.objects.new('ribbon',me); bpy.context.collection.objects.link(o); m.cycles.emission_sampling='NONE'
         bpy.ops.mesh.primitive_uv_sphere_add(radius=w*1.15,segments=20,ring_count=12); s.ball=bpy.context.object; s.ball.data.materials.append(emis('hot',(1,.30,.14,1),9)); s.ball.scale=(1,1,.5)
         s.ball.data.materials[0].cycles.emission_sampling='NONE'

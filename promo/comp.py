@@ -2,9 +2,9 @@
 # uv run --with numpy --with opencv-python-headless --with skia-python python comp.py OUT.mp4 AUDIO.wav [--still f,f,...] [--frames DIR]
 import os,sys,subprocess,glob,numpy as np,cv2,skia
 from multiprocessing import Pool
-HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.environ.get('PROMO_BUILD',os.path.join(HERE,'build')); FR=os.path.join(BUILD,'frames')
-W,H,N=1920,1080,3720
-SEG=[('M1',0,60),('M2',60,120),('M3',120,180),('M4',180,240),('M5',240,300),('M6',300,480),('B',480,780),('C',780,900),('D',900,1320),('E',1320,1560),('F',1560,1605),('G1',1605,1680),('G2',1680,1740),('G3',1740,1800),('G4',1800,1860),('L',1860,2040),('P',2040,2280),('S',2280,2640),('K1',2640,2760),('K2',2760,2940),('J',2940,3720)]
+from plan import *
+HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.environ.get('PROMO_BUILD',os.path.join(HERE,'build')); FRS=[os.path.join(BUILD,d) for d in os.environ.get('PROMO_FRAMES','frames').split(';')]
+W,H=1920,1080; N=TOTAL
 INK=(14,23,33); WHT=(255,255,255); GOLD=(236,182,92); RED=(240,52,34); PANEL=(15,25,36); PW=730
 def font(w):
     c={'H':[os.path.join(BUILD,'heavy.otf'),'~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':['~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc']}[w]
@@ -29,7 +29,7 @@ def text(c,s,x,y,size,w,col,f,a,b,delay=0,shadow=0):
 X=112
 def captions(c,f):
     """no captions anywhere except the repository name at the very end (place names are real letters in the 3D scene)"""
-    o=3604
+    o=TITLE
     if f<o: return
     k=eio((f-o)/20); z=9999; sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,int(244*k)),skia.Color(12,20,29,int(226*k)),skia.Color(12,20,29,int(50*k))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
     text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,z); text(c,'njupt-campus-PCB',X,632,108,'H',WHT,f,o+14,z); wd=F('H',108).measureText('njupt-campus-PCB'); e=eio((f-o-28)/26)
@@ -39,7 +39,7 @@ def captions(c,f):
 def overlay(img,f):
     rgba=np.dstack([img[:,:,::-1],np.full(img.shape[:2],255,np.uint8)]).copy(); s=skia.Surface(rgba,colorType=skia.kRGBA_8888_ColorType); captions(s.getCanvas(),f); s.flushAndSubmit(); return rgba[:,:,2::-1].copy()
 def load(shot,k):
-    foot=shot[0]=='M'; d=os.path.join(BUILD,'foot',shot) if foot else os.path.join(FR,shot); p=f'{d}/{k+1:04d}.jpg' if foot else f'{d}/{k:04d}.png'
+    foot=shot[0]=='M' or shot[:2]=='R_'; d=os.path.join(BUILD,'foot',shot) if foot else next((os.path.join(q,shot) for q in FRS if os.path.isdir(os.path.join(q,shot))),os.path.join(FRS[-1],shot)); p=f'{d}/{k+1:04d}.jpg' if foot else f'{d}/{k:04d}.png'
     if not os.path.exists(p):
         c=sorted(glob.glob(d+'/*.??g'))
         if not c or '--strict' in sys.argv: raise SystemExit('missing '+p)
@@ -66,6 +66,7 @@ def axes(p):
 def morph(k):
     """k: 0..179. gold traces draw themselves over the real campus, then the ground flips to the board tile by tile"""
     s=k*159/179; i=int(s); a=s-i; real=load('M6',i).astype(np.float32); real=real if a<.02 or i>=159 else real*(1-a)+load('M6',i+1)*a
+    real=grade(real)
     if k<46: return real
     p=POSE[0]+(POSE[1]-POSE[0])*k/180; d,r,u=axes(p); U=(xx-W/2)/p[6]; V=(H/2-yy)/p[6]; dz=d[2]+r[2]*U+u[2]*V; g=dz<-1e-3; t=np.where(g,(.08-p[2])/np.where(g,dz,-1),0); mx=p[0]+t*(d[0]+r[0]*U+u[0]*V); my=p[1]+t*(d[1]+r[1]*U+u[1]*V)
     q=np.array([[-BW/2,BH/2],[BW/2,BH/2],[BW/2,-BH/2],[-BW/2,-BH/2]]); cu,sk=GM(); hh,ww=cu.shape; uvx=((mx/BW+.5)*ww).astype(np.float32); uvy=((.5-my/BH)*hh).astype(np.float32); uvx[~g]=-9; uvy[~g]=-9
@@ -76,7 +77,7 @@ def morph(k):
     dim=1-.62*m1*np.clip((k-46)/60,0,1); base=real*dim*(1-m1*np.array([-.04,.05,.16],np.float32)*np.clip((k-46)/60,0,1))
     lines=ln*np.array([70,176,255],np.float32)*(.85+1.3*near)+si*np.array([235,225,215],np.float32)*(.28+.6*near); lines=lines*m1*(1-.45*lod); gl=cv2.resize(cv2.GaussianBlur(cv2.resize(lines,(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),5),(W,H)); out=base*(1-.72*np.maximum(ln,si*.5)*m1)+lines+gl*.75
     if k>=72:
-        pcb=load('B',min(107,k-72)).astype(np.float32); e=(yy-f2+(rnd-.5)*170); m2=np.clip(e/10+.5,0,1)[...,None]; edge=np.exp(-(e/13)**2)[...,None]*(g*np.clip(1.5-t/2.6,0,1))[...,None]; out=out*(1-m2)+pcb*m2+edge*np.array([40,70,255],np.float32)*.85
+        pcb=bloom(load('B',min(LOCK-1,k-72)).astype(np.float32),.42); e=(yy-f2+(rnd-.5)*170); m2=np.clip(e/10+.5,0,1)[...,None]; edge=np.exp(-(e/13)**2)[...,None]*(g*np.clip(1.5-t/2.6,0,1))[...,None]; out=out*(1-m2)+pcb*m2+edge*np.array([40,70,255],np.float32)*.85
         d2=np.abs(yy-f2)[...,None]; out+=np.array([34,52,240],np.float32)*(np.exp(-(d2/2.4)**2)*1.1+np.exp(-d2/34)*.5)*min(1,(k-88)/6 if k>88 else 0)
     return out
 _gm=[]
@@ -87,6 +88,22 @@ yy,xx=np.mgrid[0:H,0:W].astype(np.float32); VIG=(1-.16*np.clip(((xx/W-.5)**2*1.1
 def bloom(im,amt,th=170):
     s=cv2.resize(im,(W//4,H//4),interpolation=cv2.INTER_AREA).astype(np.float32); m=np.clip((s.max(2,keepdims=True)-th)/(255-th),0,1); red=np.clip((s[:,:,2:]-s[:,:,:1]*1.5)/110,0,1); s=s*m*red
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(W,H))*amt
+LUM=np.array([.114,.587,.299],np.float32)
+def grade(im,sat=.80):
+    """one calm look for clips from different years: less saturation, soft shoulder, slightly cool shadows and warm lights"""
+    y=(im@LUM)[...,None]; x=np.clip((y+(im-y)*sat)/255,0,1); x=x*x*(3-2*x)*.45+x*.55; x=x/(1+.12*x)*1.09; t=x.mean(2,keepdims=True); return np.clip(x+(1-t)**2*np.array([.020,.006,-.006],np.float32)+t**2*np.array([-.020,.002,.016],np.float32),0,1)*255
+def redline(im,x,g=1.,tilt=0.):
+    d=np.abs(xx-x-tilt*(yy-H/2))[...,None]; im+=np.array([60,70,255],np.float32)*(np.exp(-(d/1.7)**2)*1.25*g)+np.array([22,30,235],np.float32)*(np.exp(-d/9)*.55*g+np.exp(-d/60)*.20*g); return im
+def take(k):
+    """the board shot; at each stop the red line opens the real place, filmed from the same camera position"""
+    im=load('B',k).astype(np.float32); im=bloom(im,.42)
+    for nm,clip,b,n,_ in STOPS:
+        i=k-b
+        if 0<=i<n:
+            real=load(clip,(n-1-i) if clip=='R_totem' else i).astype(np.float32); real=grade(real); L,R=wipe(i,n); L*=W; R*=W; flip=clip=='R_teach'; L,R=(W-R,W-L) if flip else (L,R); m=np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1); m=m[...,None]; im=im*(1-m)+real*m
+            for e in (L,R):
+                if 0<e<W: im=redline(im,e,1. if i<IN+HOLD else 1.25)
+    return im
 def frame(f):
     for shot,a,b in SEG:
         if a<=f<b: break
@@ -95,12 +112,11 @@ def frame(f):
         top=load('E',239).astype(np.float32); bot=load('F',0).astype(np.float32); y=H*1.02-H*1.06*eio((k-5)/34,1.8); m=np.clip(yy-y+.5,0,1)[...,None]; im=top*(1-m)+bot*m
         if 4<k<41: d=np.abs(yy-y)[...,None]; im+=np.array([34,52,240],np.float32)*(np.exp(-(d/2.2)**2)*1.1+np.exp(-d/26)*.45)
     elif shot=='M6': im=morph(k)
-    elif shot[0]=='M': im=load(shot,k).astype(np.float32)
-    else:
-        k=k+108 if shot=='B' else min(k,659) if shot=='J' else k; im=load(shot,k)
-        im=bloom(im,.55) if shot=='B' else bloom(im,.55*(1-k/26)) if shot=='C' and k<26 else im.astype(np.float32)
+    elif shot=='M1': s=k*101/119; q=int(s); z=s-q; im=grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',min(101,q+1))*z)
+    elif shot=='B': im=take(k+LOCK)
+    else: im=load(shot,min(k,659) if shot=='J' else k).astype(np.float32)
     im=im*VIG
-    if f>=3604: im=overlay(np.clip(im,0,255).astype(np.uint8),f).astype(np.float32)
+    if f>=TITLE: im=overlay(np.clip(im,0,255).astype(np.uint8),f).astype(np.float32)
     if f<14: im*=(f/14)**1.3
     if f>=N-16: im*=max(0,(N-1-f)/15)**1.2
     rng=np.random.default_rng(f); g=cv2.resize(rng.normal(0,1,(H//2,W//2)).astype(np.float32),(W,H))*1.4
@@ -113,11 +129,13 @@ if __name__=='__main__':
         if a=='1fps' or len(fs)>8: GM()
         with Pool(min(6,max(1,os.cpu_count()-2))) as pool: pool.map(still,fs,chunksize=1)
         sys.exit()
-    out,wav=sys.argv[1:3]
-    p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','30','-i','-','-i',wav,'-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
+    out,wav=sys.argv[1:3]; RG=[int(x) for x in sys.argv[sys.argv.index('--range')+1].split(',')] if '--range' in sys.argv else [0,N,1]; ids=list(range(*RG)); live={s for q in FRS[:-1] if os.path.isdir(q) for s in os.listdir(q)}
+    if '--preview' in sys.argv: held=lambda f:next(s for s,a,b in SEG if a<=f<b); ids=[f if held(f) in live or held(f)[0]=='M' else min(N-1,f//30*30+15) for f in ids]   # shots with a motion draft move, the rest hold one picture a second
+     size=sys.argv[sys.argv.index('--size')+1] if '--size' in sys.argv else f'{W}:{H}'
+    p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r',f'{30/RG[2]:g}','-i','-','-ss',f'{RG[0]/30:.4f}','-i',wav,'-vf',f'scale={size}:out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
     GM()
     with Pool(max(2,os.cpu_count()-2)) as pool:
-        for i,b in enumerate(pool.imap(job,range(N),chunksize=4)):
+        for i,b in enumerate(pool.imap(job,ids,chunksize=4)):
             p.stdin.write(b)
             if i%240==0: print(i,flush=True)
     p.stdin.close(); print('exit',p.wait())

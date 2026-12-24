@@ -26,7 +26,7 @@ hole=im.copy(); hole[:]=(247,248,248); o={}
 for k,c in enumerate(cs):
     cv2.drawContours(hole,cs,k,(214,222,226),-1,cv2.LINE_AA); cv2.drawContours(hole,cs,k,(186,193,198),max(1,round(.18*mm)),cv2.LINE_AA)
     q=c[:,0].astype(float)/mm; s=np.r_[0,np.cumsum(np.linalg.norm(np.diff(np.r_[q,q[:1]],axis=0),axis=1))]; n=max(24,int(s[-1]/.7)); t=np.linspace(0,s[-1],n,endpoint=False); Q=np.r_[q,q[:1]]; B=np.c_[np.interp(t,s,Q[:,0]),np.interp(t,s,Q[:,1])]
-    lo,hi=B.min(0),B.max(0); gx,gy=np.meshgrid(np.arange(lo[0],hi[0],2.5),np.arange(lo[1],hi[1],2.5)); G=np.c_[gx.ravel(),gy.ravel()]; f32=B.astype(np.float32).reshape(-1,1,2)
+    lo,hi=B.min(0),B.max(0); gs=.85 if np.hypot(*((lo+hi)/2-[26,148]))<6 else 1.7; gx,gy=np.meshgrid(np.arange(lo[0],hi[0],gs),np.arange(lo[1],hi[1],gs)); G=np.c_[gx.ravel(),gy.ravel()]; f32=B.astype(np.float32).reshape(-1,1,2)
     G=G[[cv2.pointPolygonTest(f32,(float(a),float(b)),True)>.9 for a,b in G]]; V=np.r_[B,G]; T=Delaunay(V).simplices; cen=V[T].mean(1); T=T[[cv2.pointPolygonTest(f32,(float(a),float(b)),False)>0 for a,b in cen]]
     a=V[T]; cr=(a[:,1,0]-a[:,0,0])*(a[:,2,1]-a[:,0,1])-(a[:,1,1]-a[:,0,1])*(a[:,2,0]-a[:,0,0]); T[cr>0]=T[cr>0][:,::-1]; T=T[np.abs(cr)>1e-6]   # y points down in the sheet: this winding faces the viewer
     o[f'v{k}']=V.astype(np.float32); o[f'f{k}']=T.astype(np.int32)
