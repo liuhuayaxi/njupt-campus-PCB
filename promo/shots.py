@@ -119,7 +119,7 @@ def shotE(n=240):
         q=orient(spin+(3.2*(1-settle) if g>=sp else 3.2*k),roll); key(r,'rotation_quaternion',q,f+1)
         for j,o in enumerate(inks): key(o,'hide_render',j!=(i if k>.5 or i==0 else i-1),f+1)
         d=lerp(DP,DL,k) if i==0 else DL if i<3 else lerp(DL,DP,k)
-        cam_key(c,f+1,(0,-d,0),(0,0,0),50); key(st,'location',(9-14*(g/60),-9,9),f+1)
+        cam_key(c,f+1,(0,-d,0),(0,0,0),50); key(st,'location',(9-14*(.5-.5*math.cos(math.pi*f/60)),-9,9),f+1)
     return n
 def pxmatch():
     # screen: board portrait, camera d=28.76, lens 50 -> px per unit
@@ -250,7 +250,7 @@ def shotS(n=RENDER['S']):
                     go=max(0.,(t-66-rk[k]*.35)/50.)**2.2; p=p+Vector((n0.x*44+r1*7,n0.y*30+r2*6,34*sp))*go; sp_=[0,360,0,-360,360][k%5]; tk=4.5+4*abs(r2); qt=Q((n0.y,-n0.x,0),-8.4*h-70*sp*go)@Q((0,0,1),9*r1*h+.10*r1*t+95*r2*go)@Q((r2,1.,0),6*r3*h+.12*r3*t+80*r1*go-sp_*math.exp(-t/tk))@Q(ax,am*math.exp(-t/5))
             key(o,'location',p,f+1); key(o,'rotation_quaternion',qt,f+1)
         C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-46)/62,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.9*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-math.exp(-max(0,f-BURST)/6.5)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-172)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
-        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),lerp((tg-pos).length-.4*z1*(1-z2),max(5.,70-9-(70-8.09-9.)*ease((f-386)/94,2.1)),ease((f-380)/12))); key(nl_.data,'energy',7000*(1-ease((f-18)/40))+3000*ease((f-420)/46),f+1); key(st,'location',(26-44*((f%180)/180),-30,18),f+1)
+        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),lerp((tg-pos).length-.4*z1*(1-z2),max(5.,70-9-(70-8.09-9.)*ease((f-386)/94,2.1)),ease((f-380)/12))); key(nl_.data,'energy',7000*(1-ease((f-18)/40))+3000*ease((f-420)/46),f+1); key(st,'location',(26-44*(.5-.5*math.cos(math.pi*f/180)),-30,18),f+1)
     return n
 # ---- gold medal: mirror field, frosted relief
 CR=2.25
@@ -284,7 +284,7 @@ def shotK(n=RENDER['K']):
         i=max(j for j,q in enumerate(W[:-1]) if q[0]<=f); a,b=W[i],W[i+1]; h=b[0]-a[0]; u=(f-a[0])/h; T_=[]
         for v in(1,2,3,4):
             A,B_=(Vector(a[v]),Vector(b[v])) if v<3 else (Vector((a[v],0,0)),Vector((b[v],0,0))); g=lambda q:Vector(q[v]) if v<3 else Vector((q[v],0,0)); m0=(g(W[i+1])-g(W[i-1]))/(W[i+1][0]-W[i-1][0])*h if i>0 else A*0; m1=(g(W[i+2])-g(W[i]))/(W[i+2][0]-W[i][0])*h if i+2<len(W) else A*0; T_.append(A*(2*u**3-3*u*u+1)+m0*(u**3-2*u*u+u)+B_*(3*u*u-2*u**3)+m1*(u**3-u*u))
-        ang=180+(540+16.3-0.)*ease((f-104)/190,1.75); key(o,'rotation_quaternion',Q((0,0,1),ang)@Q((1,0,0),4*math.sin((f-104)/23)*ease((f-104)/30)*(1-ease((f-250)/45)))@UP,f+1); key(s,'location',(9-15*(f/118) if f<118 else 9-13*(((f-118)%92)/92),lerp(-7.5,-9,ease((f-110)/40)),4),f+1); tg=T_[1]; cam_key(c,f+1,T_[0],tg,T_[2].x,T_[3].x,(tg-T_[0]).length)
+        ang=180+(540+16.3-0.)*ease((f-104)/190,1.75); key(o,'rotation_quaternion',Q((0,0,1),ang)@Q((1,0,0),4*math.sin((f-104)/23)*ease((f-104)/30)*(1-ease((f-250)/45)))@UP,f+1); key(s,'location',(9-15*(f/118) if f<118 else -6+15*(.5-.5*math.cos(math.pi*min(1.,(f-118)/182))),lerp(-7.5,-9,ease((f-110)/40)),4),f+1); tg=T_[1]; cam_key(c,f+1,T_[0],tg,T_[2].x,T_[3].x,(tg-T_[0]).length)
     return n
 def shotKP(n=1):
     """still for the README: both sides"""
