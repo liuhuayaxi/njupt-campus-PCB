@@ -9,7 +9,7 @@ needs: numpy opencv-python-headless skia-python potracer, and a CJK serif font (
 import os,sys,math,cv2,numpy as np,skia
 HERE=os.path.dirname(os.path.abspath(__file__)); R=1000.   # medal radius in drawing units, y down, centre 0,0
 def typeface():
-    for p,i in (('~/Library/Fonts/SourceHanSerifCN-Bold.otf',0),('~/Library/Fonts/NotoSerifCJKsc-Bold.otf',0),('/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc',2)):
+    for p,i in ((os.environ.get('COIN_FONT',''),0),('~/Library/Fonts/SourceHanSerifCN-Bold.otf',0),('~/Library/Fonts/NotoSerifCJKsc-Bold.otf',0),('/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc',2)):
         p=os.path.expanduser(p)
         if os.path.exists(p): return skia.Typeface.MakeFromFile(p,i)
     return skia.Typeface('Songti SC',skia.FontStyle.Bold())
