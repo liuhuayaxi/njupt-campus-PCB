@@ -147,9 +147,10 @@ def dive(im,s,c,t,m=9):
     return (out/m).astype(np.float32)
 mixp=lambda a,b,q:(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q)
 SPOT=(985.,505.)   # where the library stands on the screen when the two pictures change over
-def z1(t): u=max(0.,min(1.15,(t+120)/120)); return float(np.exp(.02*u+.20*u**2.7))
-def c1(t): u=max(0.,min(1.15,(t+120)/120)); return LIBM1,mixp(LIBM1,SPOT,min(1.,u**2.7))
-def z6(t): u=max(0.,min(1.,(t+5)/(MOVE+5))); return float(np.exp(np.log(JOIN*np.exp(.22))*(1-eio(u,1.75))))
+def s1(t): return 1-(1-max(0.,min(1.,(t+120)/123)))**1.7   # moving from the first frame on, coming to rest on the library just as the pictures change over
+def z1(t): return float(np.exp(.24*s1(t)))
+def c1(t): return LIBM1,mixp(LIBM1,SPOT,s1(t))
+def z6(t): u=max(0.,min(1.,(t+5)/(MOVE+5))); return float(np.exp(np.log(JOIN*np.exp(.24))*(1-eio(u,1.75))))
 def c6(t): u=max(0.,min(1.,(t+5)/(MOVE+5))); return LIBM6,mixp(SPOT,LIBM6,eio(u,1.75))
 WARM=np.array([.86,.99,1.09],np.float32)
 def push(f):   # the camera keeps creeping forward while the campus turns into the board, and hands over to the camera of shot B once that has got going
