@@ -1,5 +1,6 @@
 """render queue: python render.py [--fps1] [--workers 2] [--spp 16] [--blender PATH]
---fps1 renders only the frames comp.py needs for one picture per second. Existing frames are skipped, so a run can be resumed."""
+--fps1 renders only the frames comp.py needs for one picture per second. Existing frames are skipped, so a run can be resumed.
+--reverse works from the last frame backwards: two machines can start at opposite ends and meet in the middle."""
 import os,re,sys,subprocess,threading,queue,time
 H=os.path.dirname(os.path.abspath(__file__)); A=sys.argv[1:]; opt=lambda k,d:A[A.index(k)+1] if k in A else d
 sys.path.insert(0,H); from plan import *; N=TOTAL
@@ -17,7 +18,7 @@ else: need={s:range(n) for s,n in RENDER.items()}
 bl=opt('--blender',''); base=[bl,'-b','-P',os.path.join(H,'shots.py')] if bl else [sys.executable,os.path.join(H,'shots.py')]; W=int(opt('--workers','2')); q=queue.Queue()
 for s in opt('--skip','').split(','): need.pop(s,None)
 for s,ks in sorted(need.items(),key=lambda t:-len(t[1])):
-    ks=sorted(ks); parts=1 if '--fps1' in A or len(ks)<200 else W
+    ks=sorted(ks,reverse='--reverse' in A); parts=1 if '--fps1' in A or len(ks)<200 else W
     for i in range(parts): q.put((s,ks[i::parts]))
 def work():
     while True:
