@@ -131,3 +131,13 @@
 - 南邮档案馆：[战邮旧址](https://dag.njupt.edu.cn/2014/1031/c1375a16867/page.htm)、[旧址房屋](https://dag.njupt.edu.cn/2014/1031/c1375a16860/page.htm)、[新模范马路校门](https://dag.njupt.edu.cn/2014/1031/c1375a17063/page.htm)
 - [南邮图书馆：馆舍风貌](https://lib.njupt.edu.cn/gsfm/list.htm) · [南邮教育发展基金会：仙林校区三好亭](https://jijin.njupt.edu.cn/2023/0504/c14675a240169/page.htm)
 - 校园地图参考：[高德地图](https://www.amap.com/search?query=南京邮电大学仙林校区) · [© OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)（ODbL） · [南邮基建处：学生宿舍 K 组团和第四食堂](https://jjc.njupt.edu.cn/2026/0416/c13411a300086/page.htm)
+
+## 许可协议
+
+本仓库中的原创 3D 模型、纪念 PCB 工程、展示架设计与配套脚本均采用 [CC BY-NC-SA 4.0（署名-非商业性使用-相同方式共享 4.0 国际）](LICENSE) 许可协议发布：
+
+- **允许个人免费使用**：可自由下载、打样自用、3D 打印自用，或在保留署名的前提下进行非商业分享与二次修改。
+- **禁止商业用途**：未经授权，不得将本仓库文件或打样/打印成品用于任何形式的售卖、商用定制或其他商业盈利行为。
+- **相同方式共享**：基于本仓库内容修改后再发布的衍生作品，须继续采用相同的 CC BY-NC-SA 4.0 协议。
+
+注：设计中涉及的南京邮电大学校徽、校名标识及相关第三方地图数据（如 OpenStreetMap ODbL）仍归各自权利人所有。
