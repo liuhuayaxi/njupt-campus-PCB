@@ -8,5 +8,5 @@ CLIPS=dict(M1=(E,620.7,60),M2=(E,564.0,60),M3=(C,75.75,60),M4=(E,466.2,60),M5=(E
 if __name__=='__main__':
     P=[]
     for k,(u,t,n) in CLIPS.items():
-        d=os.path.join(sys.argv[1],k); os.makedirs(d,exist_ok=True); s=os.environ.get('FOOTAGE_'+k,u); P.append(subprocess.Popen(['ffmpeg','-v','error','-y','-ss',str(t),'-i',s,'-frames:v',str(n),'-fps_mode','passthrough','-vf','scale=1920:1080:flags=lanczos','-q:v','2',d+'/%04d.jpg']))
+        d=os.path.join(sys.argv[1],k); os.makedirs(d,exist_ok=True); s=os.environ.get('FOOTAGE_'+k,u); P.append(subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-ss',str(t),'-i',s,'-frames:v',str(n),'-fps_mode','passthrough','-vf','scale=1920:1080:flags=lanczos','-q:v','2',d+'/%04d.jpg']))
     print([p.wait() for p in P],{k:len(os.listdir(os.path.join(sys.argv[1],k))) for k in CLIPS})

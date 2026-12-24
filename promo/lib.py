@@ -10,10 +10,16 @@ def reset():
     r.engine='CYCLES'; r.fps=FPS; r.resolution_x,r.resolution_y=1920,1080
     c=s.cycles; c.device='CPU'; c.samples=32; c.use_adaptive_sampling=False
     try:
-        p=bpy.context.preferences.addons['cycles'].preferences; p.compute_device_type='METAL'; p.get_devices()
-        for d in p.devices: d.use=d.type=='METAL'
-        c.device='GPU'; c.denoising_use_gpu=True
-    except Exception as e: print('CPU render:',e)
+        p=bpy.context.preferences.addons['cycles'].preferences
+        for kind in ('METAL','OPTIX','CUDA'):
+            try: p.compute_device_type=kind
+            except TypeError: continue
+            p.refresh_devices(); gpu=[d for d in p.devices if d.type==kind]
+            if gpu:
+                for d in p.devices: d.use=d.type==kind
+                c.device='GPU'; c.denoising_use_gpu=True; print('GPU',kind,[d.name for d in gpu],flush=True); break
+        else: print('CPU render',flush=True)
+    except Exception as e: print('CPU render:',e,flush=True)
     c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='FAST'
     c.max_bounces=4; c.diffuse_bounces=2; c.glossy_bounces=3; c.transmission_bounces=2; c.transparent_max_bounces=6
     c.caustics_reflective=c.caustics_refractive=False; c.sample_clamp_indirect=4; c.blur_glossy=.5

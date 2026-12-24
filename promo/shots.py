@@ -46,7 +46,7 @@ def dwell(x,k=.10): i=math.floor(x); s=x-i; return i+s-k*math.sin(2*math.pi*s)
 def shotD(n=420):
     """one flight over the lit board; place names stand on it as solid letters"""
     board(); c=camera(); world((.55,.60,.66),.42,(.9,.93,1)); k=area('key',(-6,3,7),(0,0,0),3.5,640); s=area('strip',(5,9,5),(0,0,0),9,560,(1,.95,.88),1.2); area('fill',(3,-9,5),(0,0,0),6,130,(.9,.95,1)); studio(z=-.75,back=60)
-    f0=next(p for p in (os.path.expanduser('~/Library/Fonts/SourceHanSansCN-Heavy.otf'),'/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc') if os.path.exists(p)); ft=bpy.data.fonts.load(f0)
+    f0=next(p for p in (BUILD+'heavy.otf',os.path.expanduser('~/Library/Fonts/SourceHanSansCN-Heavy.otf'),'/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc') if os.path.exists(p)); ft=bpy.data.fonts.load(f0)
     ink=simple('letters',(.012,.020,.034,1),.30,spec=.6); pin=simple('pin',(.80,.045,.02,1),.35); T0=[]; step=60.
     for i,(s_,x,y) in enumerate(PLACES):
         cu=bpy.data.curves.new(s_,'FONT'); cu.font=ft; cu.body=s_; cu.size=.42; cu.extrude=.009; cu.bevel_depth=.0025; cu.bevel_resolution=2; cu.align_x='CENTER'; cu.align_y='BOTTOM'; cu.resolution_u=6

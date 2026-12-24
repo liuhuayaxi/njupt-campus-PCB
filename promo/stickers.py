@@ -1,7 +1,10 @@
 # prepare the B5 sticker sheet for rendering: python stickers.py SHEET.png OUTDIR [ink-threshold]
 # -> sheet.jpg, lines.jpg (kiss-cut lines added), blank.jpg (liner with every sticker gone), stickers.npz (one flat mesh per sticker, mm)
 import sys,os,cv2,numpy as np
-im=cv2.imread(sys.argv[1]); out=sys.argv[2]; th=int(sys.argv[3]) if len(sys.argv)>3 else 238; os.makedirs(out,exist_ok=True); mm=im.shape[1]/176.
+def read(p):
+    if not p.lower().endswith('.pdf'): return cv2.imread(p)
+    import pypdfium2; pg=pypdfium2.PdfDocument(p)[0]; return cv2.cvtColor(np.asarray(pg.render(scale=600/72).to_pil().convert('RGB')),cv2.COLOR_RGB2BGR)
+im=read(sys.argv[1]); out=sys.argv[2]; th=int(sys.argv[3]) if len(sys.argv)>3 else 238; os.makedirs(out,exist_ok=True); mm=im.shape[1]/176.
 def el(r): k=max(1,round(r*mm)); return cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*k+1,2*k+1))
 ink=(im.min(2)<th).astype(np.uint8); b=round(2*mm); ink[:b]=ink[-b:]=0; ink[:,:b]=ink[:,-b:]=0
 n,lab,st,_=cv2.connectedComponentsWithStats(cv2.dilate(ink,el(1.25))); cs=[]; big={}

@@ -7,7 +7,7 @@ W,H,N=1920,1080,3720
 SEG=[('M1',0,60),('M2',60,120),('M3',120,180),('M4',180,240),('M5',240,300),('M6',300,480),('B',480,780),('C',780,900),('D',900,1320),('E',1320,1560),('F',1560,1605),('G1',1605,1680),('G2',1680,1740),('G3',1740,1800),('G4',1800,1860),('L',1860,2040),('P',2040,2280),('S',2280,2640),('K1',2640,2760),('K2',2760,2940),('J',2940,3720)]
 INK=(14,23,33); WHT=(255,255,255); GOLD=(236,182,92); RED=(240,52,34); PANEL=(15,25,36); PW=730
 def font(w):
-    c={'H':['~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':['~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc']}[w]
+    c={'H':[os.path.join(BUILD,'heavy.otf'),'~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':['~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc']}[w]
     for p in c:
         p=os.path.expanduser(p)
         if os.path.exists(p): return skia.Typeface.MakeFromFile(p,2 if p.endswith('ttc') else 0)
@@ -105,13 +105,16 @@ def frame(f):
     if f>=N-16: im*=max(0,(N-1-f)/15)**1.2
     rng=np.random.default_rng(f); g=cv2.resize(rng.normal(0,1,(H//2,W//2)).astype(np.float32),(W,H))*1.4
     return np.clip(im+g[...,None],0,255).astype(np.uint8)
+def still(f): cv2.setNumThreads(1); cv2.imwrite(os.path.join(BUILD,f'still_{f:04d}.png'),frame(f)); print('still',f,flush=True)
 def job(f): cv2.setNumThreads(1); return frame(f).tobytes()
 if __name__=='__main__':
     if '--still' in sys.argv:
-        for f in sys.argv[sys.argv.index('--still')+1].split(','): cv2.imwrite(os.path.join(BUILD,f'still_{int(f):04d}.png'),frame(int(f)))
+        a=sys.argv[sys.argv.index('--still')+1]; fs=list(range(15,N,30)) if a=='1fps' else [int(x) for x in a.split(',')]
+        if a=='1fps' or len(fs)>8: GM()
+        with Pool(min(6,max(1,os.cpu_count()-2))) as pool: pool.map(still,fs,chunksize=1)
         sys.exit()
     out,wav=sys.argv[1:3]
-    p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','30','-i','-','-i',wav,'-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
+    p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r','30','-i','-','-i',wav,'-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
     GM()
     with Pool(max(2,os.cpu_count()-2)) as pool:
         for i,b in enumerate(pool.imap(job,range(N),chunksize=4)):
