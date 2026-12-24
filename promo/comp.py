@@ -131,7 +131,7 @@ if __name__=='__main__':
         sys.exit()
     out,wav=sys.argv[1:3]; RG=[int(x) for x in sys.argv[sys.argv.index('--range')+1].split(',')] if '--range' in sys.argv else [0,N,1]; ids=list(range(*RG)); live={s for q in FRS[:-1] if os.path.isdir(q) for s in os.listdir(q)}
     if '--preview' in sys.argv: held=lambda f:next(s for s,a,b in SEG if a<=f<b); ids=[f if held(f) in live or held(f)[0]=='M' else min(N-1,f//30*30+15) for f in ids]   # shots with a motion draft move, the rest hold one picture a second
-     size=sys.argv[sys.argv.index('--size')+1] if '--size' in sys.argv else f'{W}:{H}'
+    size=sys.argv[sys.argv.index('--size')+1] if '--size' in sys.argv else f'{W}:{H}'
     p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','bgr24','-s',f'{W}x{H}','-r',f'{30/RG[2]:g}','-i','-','-ss',f'{RG[0]/30:.4f}','-i',wav,'-vf',f'scale={size}:out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
     GM()
     with Pool(max(2,os.cpu_count()-2)) as pool:
