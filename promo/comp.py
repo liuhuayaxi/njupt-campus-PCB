@@ -33,20 +33,20 @@ def captions(c,f,dark=None):
     elif f<300: text(c,'从南门出发，沿走线向北',X,956,88,'H',WHT,f,132,232,shadow=1)
     elif f<420: text(c,'南邮仙林，',X,520,104,'H',INK,f,322,421); text(c,'画成一块电路板',X,656,104,'H',INK,f,322,421,4)
     elif f<600:
-        i=(f-420)//60; a=420+60*i; big,sub=[('宿舍楼','画成贴片电阻'),('食堂','画成 SOT-23-5'),('图书馆','画成 QFN 芯片')][i]
+        i=(f-420)//60; a=420+60*i; big,sub=[('宿舍楼','画成电阻'),('食堂','画成小芯片'),('图书馆','画成大芯片')][i]
         p=skia.Paint(Color=skia.Color(*PANEL)); c.drawRect(skia.Rect.MakeWH(PW*eo((f-420)/12,3.2),H),p)
         text(c,big,X,530,150,'H',WHT,f,a,a+61,3); text(c,sub,X+3,666,84,'H',GOLD,f,a,a+61,7)
     elif f<840 or (f<885 and dark is False):
         i=min(3,(f-600)//60); a=600+60*i; text(c,['图书馆','南大门','三好亭','图腾柱'][i],X,596,170,'H',INK,f,a,a+61 if i<3 else 900,8)
     elif f<960: text(c,'图腾柱',X,596,170,'H',WHT,f,700,961); text(c,'3D 模型',X+4,728,92,'H',GOLD,f,890,961)
-    elif f<1140: i=(f-960)//60; a=960+60*i; text(c,['四组题刻','16 块浮雕','一只信鸽'][i],X,590,136,'H',WHT,f,a,a+61,2)
+    elif f<1140: i=(f-960)//60; a=960+60*i; text(c,['校训题刻','校史浮雕','一只信鸽'][i],X,590,136,'H',WHT,f,a,a+61,2)
     elif f<1260: text(c,'水晶内雕',X,590,140,'H',WHT,f,1146,1261)
     elif f<1440:
-        i=(f-1260)//60; a=1260+60*i; big,sub=[('细边','提起细框就换面'),('悬浮','板底悬空 27 mm'),('双轨','横放竖放都能用')][i]
-        text(c,big,X,520,170,'H',WHT,f,a,a+61,3); text(c,sub,X+4,662,88,'H',WHT,f,a,a+61,8)
+        i=(f-1260)//60; a=1260+60*i; big,sub=[('细边展示架','提框就能换面'),('悬浮展示架','整块板悬空'),('双轨展示架','横竖都能放')][i]
+        text(c,big,X,530,132,'H',WHT,f,a,a+61,3); text(c,sub,X+4,656,88,'H',WHT,f,a,a+61,8)
     elif f<1560: text(c,'还有',X,260,116,'H',INK,f,1446,1561); text(c,'一套贴纸',X,400,116,'H',INK,f,1446,1561,4)
     elif f<1680: text(c,'校园纪念章',X,590,132,'H',WHT,f,1566,1681)
-    elif f<1800: text(c,'文件都能',X,520,136,'H',WHT,f,1684,1801); text(c,'免费下载',X,690,136,'H',WHT,f,1684,1801,4)
+    elif f<1800: text(c,'项目已开源',X,590,116,'H',WHT,f,1684,1801)
     else:   # 4 s of the full line-up, then a scrim from the left makes room for the title
         z=9999; o=1912; k=eio((f-o)/18)
         if k>0:
