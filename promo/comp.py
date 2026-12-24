@@ -56,6 +56,7 @@ def captions(c,f,dark=None):
     elif f<1800:
         text(c,'文件都能下载',X,350,100,'H',WHT,f,1684,1801)
         for j,s in enumerate(['嘉立创EDA 工程 4 份','Gerber 制板包 4 份','图腾柱 STL、内雕点云','展示架 3MF、STL','贴纸 PDF，纪念章 SVG']): text(c,s,X+3,464+j*76,50,'M',WHT,f,1700+7*j,1801)
+        text(c,'个人非商用免费',X+3,866,50,'M',GOLD,f,1738,1801)
     else:   # 4 s of the full line-up, then a scrim from the left makes room for the title
         z=9999; o=1912; k=eio((f-o)/18)
         if k>0:
