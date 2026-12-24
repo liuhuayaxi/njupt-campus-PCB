@@ -136,15 +136,15 @@ def matchcam():
     h=zb+((755-445)*a)/ppu; v=Vector((math.cos(PHI),-math.sin(PHI),0)); right=Vector((math.sin(PHI),math.cos(PHI),0))
     corner=Vector((.723,-.723,0)); xs=cxs+(299-305)*a; dx=corner.dot(right)-(xs-960)/ppu
     return v*D+right*dx+Vector((0,0,h)),right*dx+Vector((0,0,h)),lens
-def gate(obs):
-    """put a switch behind every material of these objects -> sockets: opacity 0..1, and the height below which the object is gone (with a thin green burn line)"""
-    op=[];cut=[]
-    for m in {s.material for o in obs for s in o.material_slots if s.material}:
-        nt=m.node_tree; out=[x for x in nt.nodes if x.type=='OUTPUT_MATERIAL'][0]; src=out.inputs[0].links[0].from_socket; n=N(nt); a=n('ShaderNodeValue'); z=n('ShaderNodeValue'); a.outputs[0].default_value=1.; z.outputs[0].default_value=-99.
-        d=n.math('SUBTRACT',n('ShaderNodeSeparateXYZ',{0:n('ShaderNodeNewGeometry').outputs['Position']}).outputs[2],z.outputs[0]); direct=n.math('LESS_THAN',n('ShaderNodeLightPath').outputs['Glossy Depth'],.5)
-        burn=n('ShaderNodeEmission',{0:(.10,1.,.30,1),1:n.math('MULTIPLY',direct,n.math('MULTIPLY',3.,n.math('POWER',2.718,n.math('MULTIPLY',n.math('MULTIPLY',d,d),-900.))))}).outputs[0]
-        s=n('ShaderNodeAddShader',{0:src,1:burn}).outputs[0]; k=n.math('MULTIPLY',a.outputs[0],n.math('GREATER_THAN',d,0.)); nt.links.new(n('ShaderNodeMixShader',{0:k,1:n('ShaderNodeBsdfTransparent').outputs[0],2:s}).outputs[0],out.inputs[0]); op.append(a.outputs[0]); cut.append(z.outputs[0])
-    return op,cut
+def decal(objs,img,p0,R,up,look,lens):
+    """dress these objects in a picture projected from p0, unlit, so that from p0 they vanish into it -> socket: the height up to which they show their real material instead"""
+    lv=[]
+    for m in {s.material for o in objs for s in o.material_slots if s.material}:
+        nt=m.node_tree; out=[x for x in nt.nodes if x.type=='OUTPUT_MATERIAL'][0]; src=out.inputs[0].links[0].from_socket; n=N(nt); P=n('ShaderNodeNewGeometry').outputs['Position']; q=n('ShaderNodeVectorMath',{0:P,1:tuple(-p0)},operation='ADD').outputs[0]
+        dot=lambda v:n('ShaderNodeVectorMath',{0:q,1:tuple(v)},operation='DOT_PRODUCT').outputs['Value']; d=dot(look); u=n.math('MULTIPLY_ADD',n.math('DIVIDE',dot(R),d),lens/36,.5); v=n.math('MULTIPLY_ADD',n.math('DIVIDE',dot(up),d),lens/36*16/9,.5)
+        t=n('ShaderNodeTexImage',{0:n('ShaderNodeCombineXYZ',{0:u,1:v}).outputs[0]}); t.image=img; t.extension='EXTEND'; z=n('ShaderNodeValue'); z.outputs[0].default_value=-9.
+        k=n.math('MINIMUM',n.math('MAXIMUM',n.math('DIVIDE',n.math('SUBTRACT',z.outputs[0],n('ShaderNodeSeparateXYZ',{0:P}).outputs[2]),2.2),0.),1.); nt.links.new(n('ShaderNodeMixShader',{0:k,1:n('ShaderNodeEmission',{0:t.outputs[0],1:1.}).outputs[0],2:src}).outputs[0],out.inputs[0]); lv.append(z.outputs[0])
+    return lv
 def outline(ink,q,K_,v0,keep):
     """filled silhouette of the printed artwork as a flat mesh standing in the x-z plane (totem units, foot of the column at the origin); keep(u,v) picks the part"""
     import cv2; from mapbox_earcut import triangulate_float64
@@ -168,36 +168,44 @@ def hermite(K,f):
         return [(y-x)/(K[j+1][0]-K[j-1][0]) for x,y in zip(K[j-1][1],K[j+1][1])]
     return [A*(2*s**3-3*s*s+1)+m*h*(s**3-2*s*s+s)+B_*(3*s*s-2*s**3)+q*h*(s**3-s*s) for A,B_,m,q in zip(a[1],b[1],tan(i),tan(i+1))]
 def shotG(n=RENDER['G']):
-    """the printed totem turns out to be a shadow: seen straight from above it swells out of the board and stands up, while the lamp sinks at half the
-    angle, so the shadow stays exactly on the print. Then one full turn round the column, climbing and closing in; for REALN frames the camera flies the path of a real clip"""
-    root,obs=totem(); c=camera(); c.data.clip_end=2000; w=world((.62,.70,.80),.75,(.93,.96,1)); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; fl=bowl(); fl.visible_shadow=False; lg=math.log
-    R=Vector((math.sin(PHI),math.cos(PHI),0)); A_=Vector((-math.cos(PHI),math.sin(PHI),0)); art=8.8981/890; zc,zb=6.75,.17; K_=(zc-zb)/(447*art)   # board units -> totem units
-    u0=(299-305)*art*K_-Vector((.723,-.723,0)).dot(R); v0=(445-755)*art*K_-zb; Cb=-R*u0-A_*v0; psi=90-math.degrees(PHI)
-    b=board(back='zhanyou-totem',front=False); up=Vector((0,0,1)); M=Matrix((R,-up,A_)).transposed().to_quaternion(); b.rotation_quaternion=M@orient(540,0); b.scale=(K_,)*3; b.location=Cb-up*(T*K_/2+.012)
-    fold=bpy.data.objects.new('fold',None); flat=bpy.data.objects.new('flat',None); [bpy.context.collection.objects.link(o) for o in(fold,flat)]; fold.rotation_mode='QUATERNION'; flat.parent=fold; flat.rotation_euler=(0,0,math.radians(psi)); root.parent=flat; root.rotation_euler=(0,0,math.radians(-psi)); op,_=gate(obs)
-    # the printed dove was drawn from another side than the column, so its own outline, as a flat cut-out only the lamp can see, throws the dove's shadow
-    dove=[o for o in obs if max((q[2] for q in o.bound_box),default=0)>9 or '信鸽' in o.name]; me=outline(b['ink'].data,orient(540,0),K_,v0,lambda u,v:v>6.35); cut=bpy.data.objects.new('cut',me); bpy.context.collection.objects.link(cut); cut.parent=fold; cut.rotation_euler=(0,0,math.radians(psi)); cut.location=(0,0,0)
+    """what looks like the printed board is the totem itself, standing in front of the board with the picture projected on it from where the camera starts. Nothing but the
+    camera moves: parallax pulls the column off the print, colour climbs it, and what stays behind on the board is its shadow, because the lamp hangs where the camera was.
+    Then one full turn round the column, climbing and closing in; for REALN frames the camera flies the path of a real clip"""
+    sc=bpy.context.scene; root,obs=totem(); c=camera(); c.data.clip_end=2000; w=world((.62,.70,.80),2.4,(.93,.96,1)); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; fl=bowl(R=170); lg=math.log
+    R=Vector((math.sin(PHI),math.cos(PHI),0)); A_=Vector((-math.cos(PHI),math.sin(PHI),0)); up=Vector((0,0,1)); psi=90-math.degrees(PHI); p0,t0,L0=matchcam(); GAP=6.2; art=8.8981/890
+    kp_,_=pxmatch(); K_=kp_*(60+GAP)*36/(1920*L0); Cb=p0+A_*(60+GAP+T*K_/2); zf=Cb.z-8.8981/2*K_-.02   # the board further back and larger: the same picture from p0
+    b=board(back='zhanyou-totem',front=False); b.rotation_quaternion=Matrix((R,A_,up)).transposed().to_quaternion()@orient(540,0); b.scale=(K_,)*3; b.location=Cb; parts=[o for o in b.children]; fl.location=(0,0,zf)
+    ped=rbox('ped',1.75,1.75,-zf,.05,simple('ped',(.20,.22,.25,1),.6)); ped.location=(0,0,zf/2)
+    sl=bpy.data.lights.new('sun','SPOT'); sl.spot_size=math.radians(84); sl.spot_blend=.6; sl.shadow_soft_size=.30; sl.color=(1.,.965,.92); so=bpy.data.objects.new('sun',sl); bpy.context.collection.objects.link(so); so.location=p0; so.rotation_euler=(-A_).to_track_quat('Z','Y').to_euler(); E0,E1=58000,150000
+    k1=area('key',(0,0,1),(0,0,0),5.,0); k2=area('key2',(0,0,1),(0,0,0),5.5,0,(1,.97,.92)); rim=area('rim',(14,4,13),(0,0,6),6,0,(.80,.90,1))
+    # plate: the board alone, seen from p0
+    sl.energy=E0; cam_key(c,1,p0,t0,L0,16.,60.); sc.frame_set(1); rs=sc.render; im_=rs.image_settings; keep=(rs.filepath,im_.file_format,rs.use_motion_blur,sc.cycles.samples); pf=BUILD+f'plate_{os.getpid()}.exr'
+    for o in obs+[ped]: o.hide_render=True
+    rs.filepath=pf; im_.file_format='OPEN_EXR'; rs.use_motion_blur=False; sc.cycles.samples=max(32,sc.cycles.samples); c.data.dof.use_dof=False; bpy.ops.render.render(write_still=True); img=bpy.data.images.load(pf); img.pack(); os.remove(pf); rs.filepath,im_.file_format,rs.use_motion_blur,sc.cycles.samples=keep; im_.color_depth='8'
+    for o in obs+[ped]: o.hide_render=False
+    lv=decal(obs+[ped],img,p0,R,up,A_,L0)
+    # the printed dove was drawn from another side than the column, so a cut-out of the print, which only the lamp can see, throws that part of the shadow
+    dove=[o for o in obs if '信鸽' in o.name]; cut=bpy.data.objects.new('cut',outline(b['ink'].data,orient(540,0),K_,0.,lambda u,v:v>(445-312)*art*K_)); bpy.context.collection.objects.link(cut); cut.rotation_euler=(0,0,math.radians(psi))
     for a_ in('camera','diffuse','glossy','transmission','volume_scatter'): setattr(cut,'visible_'+a_,False)
     for o in dove: o.visible_shadow=False
-    bpy.context.scene.cycles.transparent_max_bounces=64
-    LD=300.; sl=bpy.data.lights.new('sun','SPOT'); sl.spot_size=math.radians(6.); sl.spot_blend=.75; sl.shadow_soft_size=1.5; sl.color=(1.,.955,.90); so=bpy.data.objects.new('sun',sl); bpy.context.collection.objects.link(so)
-    k1=area('key',(0,0,1),(0,0,0),5.,0); k2=area('key2',(0,0,1),(0,0,0),5.5,0,(1,.97,.92)); rim=area('rim',(14,4,13),(0,0,6),6,0,(.80,.90,1)); parts=[o for o in b.children]
+    cm=bpy.data.materials.new('cutm'); nc=N(nodes(cm)); cv=nc('ShaderNodeValue'); nc('ShaderNodeOutputMaterial',{0:nc('ShaderNodeMixShader',{0:cv.outputs[0],1:nc('ShaderNodeBsdfTransparent').outputs[0],2:nc('ShaderNodeBsdfDiffuse',{0:(0,0,0,1)}).outputs[0]}).outputs[0]}); cut.data.materials.clear(); cut.data.materials.append(cm)
     def rel(f): P,T_,L=crystal_cam(f); s=1/.8; z=lambda v:(v[2]-1.005)*s; a=Vector((P[0]*s,P[1]*s,z(P)-z(T_))); return [math.degrees(math.atan2(a.y,a.x))-360,math.degrees(math.asin(a.z/a.length)),lg(a.length),0.,-LIFT*s,z(T_),lg(L),0.]
     def air(k): q=real_pose(k); P=Vector(q[:3]); d=ray(q); D=8.55; tg=P+d*D; return [math.degrees(math.atan2(-d.y,-d.x))-360,math.degrees(math.asin(-d.z)),lg(D),*tg,lg(REALF*36/1920),0.]
     dif=lambda F,x:[(q-p_)/.5 for p_,q in zip(F(x),F(x+.5))]; at=lambda az,el,d,t,L:[az,el,lg(d),*t,lg(L),0.]
-    K=[(0,at(-math.degrees(PHI),90,DP*K_,Cb-up*(T*K_/2),50),[0.]*8),(64,at(-58,46,31,A_*2.7+up*2.2,48),None),(100,at(-86,20,29,A_*1.7+up*4.5,48),None),(142,at(-118,5,25,up*4.6,50),None),(182,at(-216,8,20,up*4.6,52),None),(224,at(-346,10,13.5,up*4.7,55),None),(REAL0,air(0),dif(air,0)),(REAL0+REALN,air(REALN),dif(air,REALN-.5)),(GEND,rel(0),dif(rel,0))]
+    C0=[-math.degrees(PHI),0.,lg(60.),*t0,lg(L0),0.]
+    K=[(0,C0,[0.]*8),(MOVE0,C0,[0.]*8),(82,at(-84,9,41,A_*2.9+up*3.9,50),None),(110,at(-95,7,37,A_*2.1+up*4.2,50),None),(148,at(-130,5,26,up*4.6,50),None),(186,at(-220,8,20,up*4.6,52),None),(224,at(-346,10,13.5,up*4.7,55),None),(REAL0,air(0),dif(air,0)),(REAL0+REALN,air(REALN),dif(air,REALN-.5)),(GEND,rel(0),dif(rel,0))]
+    global HOOK
+    solid=lambda f:[setattr(o,'visible_diffuse',f>=INK0) for o in obs+[ped]]; HOOK=solid
     for f in range(n):
         v=rel(f-GEND) if f>=GEND else air(f-REAL0) if REAL0<=f<=REAL0+REALN else hermite(K,f); az,el=math.radians(v[0]),math.radians(v[1]); D=math.exp(v[2]); tg=Vector(v[3:6]); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el))); uv=Vector((-math.sin(el)*math.cos(az),-math.sin(el)*math.sin(az),math.cos(el)))
-        cam_key(c,f+1,tg+e*D,tg,math.exp(v[6]),lerp(16.,6.3,ease((f-20)/60)) if f<REAL0+REALN else lerp(6.3,16.,ease((f-REAL0-REALN)/50)),(tg+e*D-Vector((0,0,min(tg.z,7.)))).length-.6 if f>64 else D,up=uv,roll=v[7])
-        th=90*ease((f-UP0)/(UP1-UP0),1.75); be=math.radians(90-th); dl=lerp(.015,1.,ease((f-UP0+4)/(UP1-UP0)*1.15,1.5)); key(fold,'rotation_quaternion',Q(R,-(90-th)),f+1); key(fold,'location',(0,0,.80*dl*math.sin(be)+.004),f+1); key(flat,'scale',(1,dl,1),f+1); vkey(op,ease((f-4)/16,1.6),f+1)
-        al=math.radians(90-th/2); l=-A_*math.cos(al)+up*math.sin(al); tgt=A_*3.4; key(so,'location',tgt+l*LD,f+1); key(so,'rotation_euler',l.to_track_quat('Z','Y').to_euler(),f+1); o_=ease((f-124)/52,1.6); key(sl,'energy',lerp(85000,270000,ease((f-10)/60,1.5))*(LD/70)**2*(1-o_),f+1)
-        bg.default_value=lerp(lerp(.75,.09,ease((f-6)/52,1.5)),.62,o_); bg.keyframe_insert('default_value',frame=f+1)
+        cam_key(c,f+1,tg+e*D,tg,math.exp(v[6]),lerp(16.,7.1,ease((f-20)/60)) if f<REAL0+REALN else lerp(6.3,16.,ease((f-REAL0-REALN)/50)),(tg+e*D-Vector((0,0,min(tg.z,7.)))).length-.6 if f>MOVE0 else D,up=uv,roll=v[7])
+        dim=ease((f-INK0+6)/52,1.5); o_=ease((f-128)/52,1.6); key(sl,'energy',lerp(E0,E1,dim)*(1-o_),f+1); key(sl,'spot_size',math.radians(lerp(84,42,dim)),f+1); vkey(lv,lerp(zf-.1,12.6,ease((f-INK0)/(INK1-INK0),1.35)),f+1); vkey([cv.outputs[0]],ease((f-MOVE0)/26),f+1)
+        bg.default_value=lerp(lerp(2.4,.10,dim),.62,o_); bg.keyframe_insert('default_value',frame=f+1); gone=A_*(60*ease((f-116)/66,1.7)); key(b,'location',Cb+gone,f+1); key(cut,'location',Cb-A_*(T*K_/2+.03)+gone,f+1)   # later the board glides back into the dark to let the camera pass
         q=ease((f-REAL0-REALN+14)/64,1.6)
         for lt,da,pw in((k1,54,3800*o_*(1-q)),(k2,-44,3600*q)): a=az+math.radians(da); kp=Vector((14*math.cos(a),14*math.sin(a),13.5)); key(lt,'location',kp,f+1); key(lt,'rotation_euler',(Vector((0,0,5.6))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(lt.data,'energy',pw,f+1)
-        a=az+math.radians(152); key(rim,'location',(14*math.cos(a),14*math.sin(a),13),f+1); key(rim,'rotation_euler',(Vector((0,0,6))-Vector((14*math.cos(a),14*math.sin(a),13))).to_track_quat('-Z','Y').to_euler(),f+1); key(rim.data,'energy',lerp(900*ease((f-40)/40),3600,o_),f+1)
-        off=f>=REAL0+53; key(fl,'location',(0,0,0 if off else -T*K_-.02),f+1)
-        for o in parts+[cut]: key(o,'hide_render',off,f+1)
-        for o in obs: key(o,'hide_render',f<4,f+1)
+        a=az+math.radians(152); key(rim,'location',(14*math.cos(a),14*math.sin(a),13),f+1); key(rim,'rotation_euler',(Vector((0,0,6))-Vector((14*math.cos(a),14*math.sin(a),13))).to_track_quat('-Z','Y').to_euler(),f+1); key(rim.data,'energy',lerp(1500*ease((f-36)/40),3600,o_),f+1)
+        off=f>=REAL0+53; key(fl,'location',(0,0,0 if off else zf),f+1); key(ped,'hide_render',off,f+1)
+        for o in parts+[cut]: key(o,'hide_render',f>=182,f+1)
     return n
 # ---- 3D-printed stands (objects come straight from stands/minimal-stands.blend, mm -> 0.1 unit)
 def stand(names,ref,back,front,portrait,loc=(0,0,0),yaw=0.,x0=0.):
@@ -360,9 +368,8 @@ def crystal(loc=(0,0,0),yaw=0.,rad=.0042,em=.10,alb=.97):
     g=bpy.data.materials.get('k9')
     if not g:
         g=bpy.data.materials.new('k9'); n=N(nodes(g)); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeBsdfGlass',{'Color':(1,1,1,1),'Roughness':0.,'IOR':1.517}).outputs[0]})
-        d=bpy.data.materials.new('dots'); n=N(nodes(d)); b=n('ShaderNodeAttribute',attribute_name='bright').outputs['Fac']; lv=n('ShaderNodeValue'); lv.name='lv'; lv.outputs[0].default_value=em; lz=n('ShaderNodeValue'); lz.name='lz'; lz.outputs[0].default_value=-99.
-        h=n.math('SUBTRACT',n('ShaderNodeSeparateXYZ',{0:n('ShaderNodeNewGeometry').outputs['Position']}).outputs[2],lz.outputs[0]); hot=n.math('MULTIPLY',n.math('LESS_THAN',n('ShaderNodeLightPath').outputs['Glossy Depth'],.5),n.math('POWER',2.718,n.math('MULTIPLY',n.math('MULTIPLY',h,h),-110.)))
-        n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfDiffuse',{0:(alb,alb,alb,1)}).outputs[0],1:n('ShaderNodeEmission',{0:(1,1,1,1),1:n.math('MULTIPLY',b,lv.outputs[0])}).outputs[0]}).outputs[0],1:n('ShaderNodeEmission',{0:(.12,1.,.34,1),1:n.math('MULTIPLY',hot,1.6)}).outputs[0]}).outputs[0]}); d.cycles.emission_sampling='NONE'
+        d=bpy.data.materials.new('dots'); n=N(nodes(d)); b=n('ShaderNodeAttribute',attribute_name='bright').outputs['Fac']; lv=n('ShaderNodeValue'); lv.name='lv'; lv.outputs[0].default_value=em
+        n('ShaderNodeOutputMaterial',{0:n('ShaderNodeAddShader',{0:n('ShaderNodeBsdfDiffuse',{0:(alb,alb,alb,1)}).outputs[0],1:n('ShaderNodeEmission',{0:(1,1,1,1),1:n.math('MULTIPLY',b,lv.outputs[0])}).outputs[0]}).outputs[0]}); d.cycles.emission_sampling='NONE'
     c=rbox('cube',10,10,10,.13,g,1); c.location=(loc[0],loc[1],loc[2]+5.005); c.rotation_euler=(0,0,math.radians(yaw)); c.visible_shadow=False   # no caustics: a shadow-casting block would keep every lamp off the engraving
     P=np.load(BUILD+'crystal/points.npy')/10.-np.array([5,5,0],np.float32); rg=np.random.default_rng(8); pc=bpy.data.pointclouds.new('cloud'); pc.resize(len(P)); pc.attributes['position'].data.foreach_set('vector',P.astype(np.float32).ravel())
     s=np.exp(rg.normal(0,.34,len(P))); at=pc.attributes.get('radius') or pc.attributes.new('radius','FLOAT','POINT'); at.data.foreach_set('value',(rad*s).astype(np.float32)); bt=pc.attributes.new('bright','FLOAT','POINT'); bt.data.foreach_set('value',(.5+rg.random(len(P))**4*5).astype(np.float32)); pc.materials.append(bpy.data.materials['dots'])
@@ -381,35 +388,31 @@ def shotL(n=RENDER['L']):
     global HOOK
     glass_ok(); c=camera(); w=world((.66,.74,.83),.05,(.96,.98,1)); cy=studio(col=(.47,.54,.61),z=0,back=45); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; X=CUBE_X; hide=lambda a:(setattr(a,'visible_transmission',False),setattr(a,'visible_glossy',False),a)[2]
     fm=bpy.data.materials.new('table'); nn=N(nodes(fm)); dk=nn('ShaderNodeValue'); dk=dk.outputs[0]; nn('ShaderNodeOutputMaterial',{0:nn('ShaderNodeBsdfPrincipled',{'Base Color':nn.mix(dk,(.47,.54,.61,1),(.17,.165,.16,1)),'Roughness':nn.fmix(dk,.9,.55),'Specular IOR Level':nn.fmix(dk,.1,.0)}).outputs[0]}); cy.data.materials.clear(); cy.data.materials.append(fm)
-    dark=[hide(area('key',(X-13,-12,15),(X,0,5),6,1500,(1,.97,.93))),hide(area('rim',(X+12,12,10),(X,0,5),5,1900,(.75,.87,1)))]
+    dark=[hide(area('key',(X-14,-10,16),(X,0,5),6,420,(.9,.95,1))),hide(area('rim',(X+12,12,10),(X,0,5),5,900,(.75,.87,1)))]
     lamp=[hide(area('ck',(X-13,-15,19),(X,0,4),6,3600,(1,.985,.96))),hide(area('cr',(X+15,9,13),(X,0,5),5,1700,(.93,.97,1)))]
     card=[softcard('cl',(X-24,1,8),(X,0,5),44,26,(1.,.93,.86),1.5),softcard('cr2',(X+24,4,8),(X,0,5),40,26,(1.,.955,.93),1.35),softcard('cbl',(X-26,30,9),(X,0,5),30,24,(.90,.94,1.),.75),softcard('cbr',(X+27,28,9),(X,0,5),30,24,(1.,.95,.90),.85),softcard('ct',(X-3,2,27),(X,0,5),20,16,(1.,.98,.95),1.25),softcard('cf',(X+13,-30,12),(X,0,5),10,16,(1.,.97,.93),1.0),
           softcard('b0',(X,43.8,20),(X,0,20),150,33,(.86,.88,.92),.17,True),softcard('b1',(X-21,41,9.5),(X-14,0,8),46,7,(1.,.93,.84),.50,True),softcard('b2',(X+20,42,12.5),(X+14,0,9),38,5,(.84,.92,1.),.42,True),softcard('b3',(X+3,43,20),(X,0,14),50,9,(.62,.72,.86),.16,True)]
     day=[area('key',(-13,-15,17),(0,0,4),7,3600,(1,.98,.95)),area('strip',(10,-12,9),(0,0,5),1.6,1300,(1,.95,.88),10),area('drim',(9,12,13),(0,0,5),6,1500,(.86,.93,1)),hide(area('wall',(X+14,16,26),(X+14,46,8),26,6200,(.96,.98,1)))]; cl_=hide(area('sheetlight',(-9,-60,24),(.2,-38,6),12,1.,(1,1,1)))
-    cube,cl,P=crystal((X,0,0)); M=len(P); dn=bpy.data.materials['dots'].node_tree.nodes; em=dn['lv'].outputs[0]; lz=dn['lz'].outputs[0]
-    st_,so_=totem(.8); st_.location=(X,0,1.005); _,cut=gate(so_); bpy.context.scene.cycles.transparent_max_bounces=64; only=bpy.data.collections.new('stone'); [only.objects.link(o) for o in so_]; sk=hide(area('stone',(X-9,-15,12),(X,0,5),5,3000,(1,.98,.95))); sr=hide(area('stone2',(X+13,3,11),(X,0,6),4,1500,(.80,.90,1)))
-    for o in(sk,sr): o.light_linking.receiver_collection=only
-    # the stone totem stands inside the block; the laser takes it away from below
-    bm=bpy.data.materials.new('beam'); nb=N(nodes(bm)); nb('ShaderNodeOutputMaterial',{0:nb('ShaderNodeAddShader',{0:nb('ShaderNodeBsdfTransparent').outputs[0],1:nb('ShaderNodeEmission',{0:(.05,1.,.24,1),1:nb.math('MULTIPLY',nb.math('LESS_THAN',nb('ShaderNodeLightPath').outputs['Glossy Depth'],.5),1.5)}).outputs[0]}).outputs[0]}); bm.cycles.emission_sampling='NONE'
-    me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); bo.location=(X,0,0); bo.visible_diffuse=False; bo.visible_glossy=False; bo.visible_shadow=False; me.materials.append(bm)
+    cube,cl,P=crystal((X,0,0)); M=len(P); beam=bpy.data.materials.new('beam'); nb=N(nodes(beam)); nb('ShaderNodeOutputMaterial',{0:nb('ShaderNodeMixShader',{0:nb.math('LESS_THAN',nb('ShaderNodeLightPath').outputs['Glossy Depth'],.5),1:nb('ShaderNodeBsdfTransparent').outputs[0],2:nb('ShaderNodeEmission',{0:(.05,1.,.22,1),1:7.}).outputs[0]}).outputs[0]}); beam.cycles.emission_sampling='NONE'; me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); bo.location=(X,0,0); bo.visible_glossy=False; bo.visible_diffuse=False; me.materials.append(beam); em=bpy.data.materials['dots'].node_tree.nodes['lv'].outputs[0]
+    gl=bpy.data.lights.new('gl','POINT'); gl.color=(.1,1,.3); gl.shadow_soft_size=.3; go=bpy.data.objects.new('gl',gl); bpy.context.collection.objects.link(go); go.visible_glossy=False; go.visible_transmission=False; only=bpy.data.collections.new('cloud'); only.objects.link(cl); go.light_linking.receiver_collection=only   # and the green lamp lights the engraving alone
     def H_(f):
-        on=LASER0<=f<LASER1; k=0 if f<LASER0 else int(np.searchsorted(P[:,2],laser_z(f))) if on else M; Y=P.copy(); Y[k:]=(0,0,-60); cl.data.attributes['position'].data.foreach_set('vector',Y.ravel()); cl.data.update_tag(); me.clear_geometry()
-        if on and k>40:
-            rg=np.random.default_rng(f); ii=np.clip(k-rg.integers(0,1500,5),0,M-1); V=[];Fc=[]
-            for q in P[ii]: a=np.array([q[0]*.55,q[1]*.55,30.]); b=len(V); V+=[tuple(a+(d*.030,0,0)) for d in(-1,1)]+[tuple(q+(d*.008,0,0)) for d in(1,-1)]; Fc.append((b,b+1,b+2,b+3))
-            me.from_pydata(V,[],Fc)
+        k=int(np.searchsorted(P[:,2],laser_z(f))) if f<LASER1 else M; Y=P.copy(); Y[k:]=(0,0,-60); cl.data.attributes['position'].data.foreach_set('vector',Y.ravel()); cl.data.update_tag(); me.clear_geometry(); on=LASER0<=f<LASER1; gl.energy=9. if on else 0.
+        if on:
+            rg=np.random.default_rng(f); ii=np.clip(k-rg.integers(0,2600,7),0,M-1); V=[];Fc=[]
+            for q in P[ii]: a=np.array([q[0]*.25,q[1]*.25,26.]); b=len(V); V+=[tuple(a+(d*.05,0,0)) for d in(-1,1)]+[tuple(q+(d*.011,0,0)) for d in(1,-1)]; Fc.append((b,b+1,b+2,b+3))
+            me.from_pydata(V,[],Fc); go.location=(X+P[ii[0]][0],P[ii[0]][1],P[ii[0]][2]+.2)
         me.update()
     HOOK=H_
     S=[stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-12.2,0,0)),stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0,0)),stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(12.4,0,0))]; bq=[q[2].rotation_quaternion.copy() for q in S]; f0_=S[0][1][0].location.copy()
     sh,Pn=sheetmesh('sheet',0,0,176,250,print_mat('sheet','lines.jpg'),60); Pn[:,2]=.011*Pn[:,0]**2-.0025*Pn[:,1]**2; setco(sh,Pn); sh.rotation_mode='QUATERNION'; E0=[[(a,a.data.energy) for a in s_] for s_ in(dark,lamp,day)]
     for f in range(n):
-        q=ease((f-84)/38,1.6); u=ease((f-146)/110,1.65); w_=ease((f-150)/62,1.6); vkey(cut,-99. if f<LASER0 else laser_z(f)+.005 if f<LASER1 else 99.,f+1); vkey([lz],laser_z(f)+.005 if LASER0<=f<LASER1 else -99.,f+1)
-        bg.default_value=lerp(lerp(.12,.20,q),.42,w_); bg.keyframe_insert('default_value',frame=f+1); em.default_value=lerp(.30,.14,q); em.keyframe_insert('default_value',frame=f+1); dk.default_value=1-w_; dk.keyframe_insert('default_value',frame=f+1)
-        for (a,e),g in [(t_,(1.-.45*ease((f-6)/20))*(1-.9*q)) for t_ in E0[0]]+[(t_,q*(1-.35*w_)) for t_ in E0[1]]+[(t_,w_) for t_ in E0[2]]: key(a.data,'energy',e*g,f+1)
-        for v_,e in card: v_.default_value=e*max(.42*ease((f+4)/12),q)*(1-.75*w_); v_.keyframe_insert('default_value',frame=f+1)
+        q=ease((f-84)/38,1.6); u=ease((f-146)/110,1.65); w_=ease((f-150)/62,1.6); bg.default_value=lerp(lerp(.04,.20,q),.42,w_); bg.keyframe_insert('default_value',frame=f+1); em.default_value=lerp(.30,.14,q); em.keyframe_insert('default_value',frame=f+1); dk.default_value=1-w_; dk.keyframe_insert('default_value',frame=f+1)
+        for (a,e),g in [(t_,1-.8*q) for t_ in E0[0]]+[(t_,q*(1-.35*w_)) for t_ in E0[1]]+[(t_,w_) for t_ in E0[2]]: key(a.data,'energy',e*g,f+1)
+        for v_,e in card: v_.default_value=e*q*(1-.75*w_); v_.keyframe_insert('default_value',frame=f+1)
         Pc,Tc,L=crystal_cam(f); a0,b0=Vector(Pc)+Vector((X,0,0)),Vector(Tc)+Vector((X,0,0)); t=min(1.,(f-180)/240); e=eout(max(0,t),1.5); a1,b1=lerp((-3.2,-57,11.2),(.2,-53.5,10.2),e),Vector((.2,0,4.7)); pos=a0.lerp(a1,u); tg=b0.lerp(b1,u); cam_key(c,f+1,pos,tg,lerp(L,55,u),lerp(16.,9.,u),(tg-pos).length)
         key(cl_.data,'energy',9000*ease((f-386)/16),f+1)
         for i,(r_,pt,b_,ct,up_,ln) in enumerate(S):
+            [key(o,'hide_render',f<118,f+1) for o in r_.children_recursive if o.type=='MESH' and (f<2 or 116<=f<=119)]
             aa=ease((f-264-4*i)/140,1.4); t_=f-LAND[i]; jolt=.9*math.exp(-t_/5)*math.sin(t_*1.25) if t_>=0 else 0.
             if i==0 and f>=CLICK: jolt+=.7*math.exp(-(f-CLICK)/4)*math.sin((f-CLICK)*1.4)
             key(r_,'rotation_euler',(math.radians(jolt),0,math.radians(-9+360*aa)),f+1)
@@ -418,13 +421,15 @@ def shotL(n=RENDER['L']):
                 g_=17. if f<228 else 17-6.6*eout((f-228)/12,2.4) if f<243 else 10.4*(1-((f-243)/(CLICK-243))**1.9) if f<CLICK else .10*math.exp(-(f-CLICK)/2.5)*abs(math.sin((f-CLICK)*1.1)); key(pt[0],'location',f0_+up_*g_,f+1)
         x,y,D,yaw=sheet_in(f-420); D*=1.1; m=c.rotation_quaternion.to_matrix() if False else Matrix(((tg-pos).normalized().cross(Vector((0,0,1))).normalized(),(tg-pos).normalized().cross(Vector((0,0,1))).normalized().cross((tg-pos).normalized()),-(tg-pos).normalized())).transposed(); key(sh,'location',pos+m@Vector((x*1.0 if f>=394 else 80,y,-D)),f+1); key(sh,'rotation_quaternion',m.to_quaternion()@Q((0,1,0),yaw),f+1)
     return n
+# group views after the formation: camera from, to; target from, to; lens; f-stop; how much nearer than the target the focus sits
+VIEWS=[((-33,-50,4.6),(-9,-55,5.2),(-7,0,14.6),(1.5,0,15),29,9.,4.),((76,-54,25),(58,-70,22),(1.5,2,16.3),(.5,2,16.6),41,14.,4.),((-46,-80,76),(-22,-92,66),(-.5,2,16.),(0,2,16.4),49,14.,2.),((-5,-139,32.5),(1.5,-126,30.5),(0,2,18.3),(0,2,18.1),60,22.,0.)]
 def shotJ(n=RENDER['J']):
     """the spinning medal slows down and stops alone on the table; the camera draws back in one move while everything else glides in around it, a pair on every beat,
-    and holds on the whole family: pyramid on dark plinths, the totem at the top, nothing in front of anything else. True relative scale"""
+    and holds on the whole family: pyramid on dark plinths, the totem at the top, nothing in front of anything else. Then the group from other sides, never a single piece. True relative scale"""
     glass_ok(); c=camera(); c.data.clip_end=2000; w=world((.42,.50,.60),.55,(.95,.97,1)); bg=[x for x in w.node_tree.nodes if x.type=='BACKGROUND'][0].inputs[1]; bowl(col=(.150,.185,.23),R=150)
     ng=lambda a:(setattr(a,'visible_glossy',False),a)[1]
     ng(area('key',(-34,-44,46),(0,2,10),17,58000,(1,.97,.92))); area('rimL',(-46,34,34),(0,6,12),16,24000,(.80,.90,1)); area('rimR',(46,34,34),(0,6,12),16,24000,(.84,.92,1)); ng(area('front',(10,-60,16),(0,0,9),16,9000,(1,.98,.96)))
-    softcard('mc1',(8,-42,9.5),(0,-9,3),96,31,(1.,.97,.92),1.2); softcard('mc2',(-34,-26,9),(0,-9,3),30,24,(.95,.97,1.),.85)   # the medals mirror these: soft edges, so nothing jumps while they turn
+    softcard('mc1',(8,-42,9.5),(0,-9,3),96,31,(1.,.97,.92),1.2); softcard('mc2',(-34,-26,9),(0,-9,3),30,24,(.95,.97,1.),.85); softcard('mc3',(-30,-58,8),(0,-9,3),52,34,(1.,.96,.90),1.1)   # the medals mirror these: soft edges, so nothing jumps while they turn
     pl=simple('riser',(.060,.072,.088,1),.55,spec=.3)
     def group(name,objs,start,land,dur=30):   # everything in the group glides from start to its place, touching down at frame land
         g=bpy.data.objects.new(name,None); bpy.context.collection.objects.link(g)
@@ -448,8 +453,13 @@ def shotJ(n=RENDER['J']):
         bg.default_value=lerp(.55,.24,ease((f-100)/100,1.6)); bg.keyframe_insert('default_value',frame=f+1)
         if f<96:
             P,T_,Lz,fs=medal_path(KJ+f); q=ease(f/PRE,1.6); Ln=lerp(Lz,50,q); tg=lc+fr_@T_; pos=tg+(fr_@(P-T_))*(Ln/Lz); cam_key(c,f+1,pos,tg,Ln,lerp(fs,6.,q),(tg-pos).length,up=(fr_@Vector((0,0,1))).lerp(Vector((0,0,1)),q)); continue
-        P,T_,Lz,fs=medal_path(KJ+min(f,PRE)); tg0=lc+fr_@T_; dv=(fr_@(P-T_))*(50/Lz); q0=ease(f/PRE,1.6); u=ease((f-96)/138,1.75); a1=math.radians(-90-3.5+7.*ease((f-150)/250,1.25)); d1=133-6.*ease((f-200)/220,1.3); D=dv.length*(d1/dv.length)**u; ez=dv.normalized(); az=lerp(math.atan2(ez.y,ez.x),a1,u); el=lerp(math.asin(ez.z),math.radians(6.),u); w1=min(1.,(D-dv.length)/(d1-dv.length)); tg=tg0.lerp(Vector((0,2.,18.3)),w1**.8); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el)))
+        i,g=(sum(f>=c_ for c_ in CUTS),f) if f<JLEN else ((f-JLEN)//DIS,CUTS[(f-JLEN)//DIS]+(f-JLEN)%DIS)   # view, and its own running time
+        if i:
+            x=(g-CUTS[i-1])/(CUTS[i]-CUTS[i-1]) if i<4 else (g-CUTS[3])/(JLEN-CUTS[3]); V=VIEWS[i-1]; x=x if i<4 else 1-(1-x)**1.7; pos,tg=Vector(V[0]).lerp(Vector(V[1]),x),Vector(V[2]).lerp(Vector(V[3]),x); cam_key(c,f+1,pos,tg,V[4],V[5],(tg-pos).length-V[6]); continue
+        P,T_,Lz,fs=medal_path(KJ+min(f,PRE)); tg0=lc+fr_@T_; dv=(fr_@(P-T_))*(50/Lz); q0=ease(f/PRE,1.6); u=ease((f-96)/138,1.75); a1=math.radians(-90-3.5+7.*ease((f-150)/250,1.25)); d1=133-4.*ease((f-200)/120,1.3); D=dv.length*(d1/dv.length)**u; ez=dv.normalized(); az=lerp(math.atan2(ez.y,ez.x),a1,u); el=lerp(math.asin(ez.z),math.radians(6.),u); w1=min(1.,(D-dv.length)/(d1-dv.length)); tg=tg0.lerp(Vector((0,2.,18.3)),w1**.8); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el)))
         cam_key(c,f+1,tg+e*D,tg,lerp(50,60,u),lerp(6.,22.,u),D,up=(fr_@Vector((0,0,1))).lerp(Vector((0,0,1)),max(q0,u)))
+    global HOOK
+    edge={c_+q for c_ in CUTS for q in(-1,0)}|{JLEN-1}|{JLEN+DIS*i+q for i in range(4) for q in(0,DIS-1)}; HOOK=lambda f:setattr(bpy.context.scene.render,'use_motion_blur',f not in edge)   # no smear from one view into the next
     return n
 if __name__=='__main__':
     a=sys.argv[sys.argv.index('--')+1:]; name=a[0]; opt=dict(zip(a[1::2],a[2::2])); s=reset()

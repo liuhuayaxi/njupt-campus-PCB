@@ -96,6 +96,13 @@ def bloom(im,amt,th=170):
     s=cv2.resize(im,(W//4,H//4),interpolation=cv2.INTER_AREA).astype(np.float32); m=np.clip((s.max(2,keepdims=True)-th)/(255-th),0,1); red=np.clip((s[:,:,2:]-s[:,:,:1]*1.5)/110,0,1); s=s*m*red
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(W,H))*amt
 def sunset(k): s=min(100.99,k*101/146); q=int(s); z=s-q; return grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',q+1)*z)
+def engrave(k):
+    """the laser line climbs: stone totem above it, white engraving in clear glass below"""
+    im=load('L',k).astype(np.float32); st=load('G',GEND+k).astype(np.float32); P,T_,L=crystal_cam(k); P,T_=np.array(P),np.array(T_); d=T_-P; D=np.linalg.norm(d); d/=D; r=np.cross(d,[0,0,1.]); r/=np.linalg.norm(r); u=np.cross(r,d); q=np.array([0,LIFT,laser_z(k)+.005])-P; y=H/2-L/36*W*(q@u)/(q@d)
+    if k<LASER0: y=H+60+(y-H-60)*max(0,k/LASER0) if y<H else H+60
+    if k>=LASER1: y=y-(y+80)*eio((k-LASER1+1)/14,1.6)
+    x=W/2+L/36*W*(q@r)/(q@d); on=(np.clip((xx-x+104)/16,0,1)*np.clip((x+176-xx)/16,0,1))[...,None]; im[:,:,1]=np.where(on[...,0]>0,im[:,:,1],np.minimum(im[:,:,1],np.maximum(im[:,:,0],im[:,:,2])*1.04))   # green belongs to the column and to nothing beside it
+    m=np.clip((yy-y)/5+.5,0,1)[...,None]; g=np.clip(im[:,:,1:2]-np.maximum(im[:,:,:1],im[:,:,2:])*1.15,0,255); g[:28]=g[28:29]; beams=on*g*np.array([.42,1.25,.35],np.float32); out=(st+beams)*(1-m)+im*m; dd=np.abs(yy-y)[...,None]; out+=np.array([90,255,120],np.float32)*(np.exp(-(dd/1.5)**2)*.85+np.exp(-dd/22)*.20)*(1 if k<LASER1 else 1-(k-LASER1)/14.); return out
 LUM=np.array([.114,.587,.299],np.float32)
 def grade(im,sat=.80):
     """one calm look for clips from different years: less saturation, soft shoulder, slightly cool shadows and warm lights"""
@@ -121,8 +128,11 @@ def frame(f):
     elif shot=='M6': im=morph(k)
     elif shot=='M1': im=sunset(k)
     elif shot=='B': im=take(k+LOCK)
-    elif shot=='L' and k<GLASS: q=eio((k+1)/(GLASS+1),1.5); im=load('G',GEND+k).astype(np.float32)*(1-q)+load('L',k).astype(np.float32)*q
+    elif shot=='L' and k<LASER1+14: im=engrave(k)
     else: im=load(shot,min(k,RENDER[shot]-1)).astype(np.float32)
+    if shot=='J':
+        for i_,c_ in enumerate(CUTS):
+            if c_<=k<c_+DIS: q=eio((k-c_+1)/(DIS+1),1.4); im=load('J',JLEN+DIS*i_+k-c_).astype(np.float32)*(1-q)+im*q
     # overlaps: the outgoing shot keeps running underneath
     if shot=='M6' and k<26: q=eio((k+1)/27,1.6); a=sunset(120+k); g_=np.clip(1-abs(q-.5)*2,0,1); im=a*(1-q)+im*q; im=im+(cv2.GaussianBlur(cv2.resize(im,(W//8,H//8)),(0,0),12).repeat(8,0).repeat(8,1)*.22+np.array([14,30,44],np.float32))*g_
     for s_,p_,n_,e_ in (('E','B',12,1.6),('G','E',12,1.6),('S','L',5,1.),('J','K',11,1.5)):
