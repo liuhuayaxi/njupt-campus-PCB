@@ -30,7 +30,7 @@ def shotB(n=B_LEN):
     nl=[glint('g',(0,9,4.5),(.5,0,0),20,1.6,215),glint('g2',(-9,1,3.5),(0,0,0),2,10,40,(.6,.78,1)),area('moon',(-6,3,6),(0,0,0),5,240,(.50,.66,1))]
     dl=[area('key',(-6,3,7),(0,0,0),3.5,560),area('strip',(5,9,5),(0,0,0),9,420,(1,.95,.88),1.2),area('fill',(3,-9,5),(0,0,0),6,150,(.9,.95,1)),area('wide',(-7,5,16),(0,0,0),8,1500,(1,.98,.95))]
     t=px(866,862); g=px(*Y.GATE); lb=px(786,1136); keep=[]
-    for nm,loc,to,sz,e,cl in (('ts',(t.x-.10,t.y-.55,1.05),(t.x,t.y,.27),.10,3.4,(1.,.93,.84)),('tr',(t.x+.10,t.y+.55,1.05),(t.x,t.y,.27),.10,2.2,(.62,.76,1.)),('gs',(g.x,g.y-.02,.09),(g.x,g.y-.02,.3),.20,.10,(1.,.74,.44)),('ls',(lb.x,lb.y-.42,.13),(lb.x,lb.y,.14),.40,.34,(1.,.80,.58))):
+    for nm,loc,to,sz,e,cl in (('ts',(t.x-.10,t.y-.55,1.05),(t.x,t.y,.27),.10,.62,(1.,.93,.84)),('tr',(t.x+.10,t.y+.55,1.05),(t.x,t.y,.27),.10,.42,(.62,.76,1.)),('gs',(g.x,g.y-.02,.09),(g.x,g.y-.02,.3),.20,.10,(1.,.74,.44)),('ls',(lb.x,lb.y-.42,.13),(lb.x,lb.y,.14),.40,.34,(1.,.80,.58))):
         a=area(nm,loc,to,sz,e,cl); a.visible_glossy=False; a.data.spread=math.radians(26 if nm[0]=='t' else 180); nl.append(a)
     P=Pulse([px(*p) for p in ROUTE],tail=.60,w=.0075,light=.34)
     # when the signal is where
@@ -94,7 +94,7 @@ def shotB(n=B_LEN):
         return o
     def at(cl,which,sx,sy,D):   # world point that lands on a given screen position from a solved pose
         a,z,fp,_=SP[cl]; p=(a,z)[which]; d=ray(p); rr=d.cross(Vector((0,0,1))).normalized(); u=rr.cross(d); return Vector(p[:3])+(d+rr*((sx-960)/fp)+u*((540-sy)/fp))*D
-    b=[s[2] for s in STOPS]; name('南大门',.050,at('R_gate',0,1470,196,.50),90,lit,b[0]-26,b[0]+92); name('教学楼',.070,at('R_teach',0,470,470,.50),46,lit,b[1]-20,b[1]+100); name('图书馆',.046,at('R_lib',0,1490,440,.50),90,lit,b[2]-22,b[2]+146); sq=name('战邮广场',.082,(t.x,t.y,.475),90,lit,ORB0+34,DAWN[0]-4)
+    b=[s[2] for s in STOPS]; name('南大门',.050,at('R_gate',0,1470,196,.50),90,lit,b[0]-26,b[0]+92); name('教学楼',.070,at('R_teach',0,470,470,.50),46,lit,b[1]-20,b[1]+100); name('图书馆',.046,at('R_lib',0,1490,440,.50),90,lit,b[2]-22,b[2]+146); sq=name('战邮广场',.185,(t.x,t.y,.462),90,lit,ORB0+34,DAWN[0]-4)
     for f in range(ORB0,DAWN[0]+12,2): q=hermite(f)[0]; key(sq,'rotation_euler',(math.radians(84),0,math.atan2(q.y-t.y,q.x-t.x)+math.pi/2),f+1)   # it keeps facing us as we go round
     for s,x,y,z,f0 in (('鼎山',705,905,.34,890),('南三食堂',903,640,.24,926),('桂苑',955,452,.24,950),('体育馆',598,600,.30,964),('北操',553,473,.16,980)): v=px(x,y); name(s,.185,(v.x,v.y,.08+z),58,ink,f0,LIFTOFF+62)
     return n
