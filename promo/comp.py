@@ -1,6 +1,6 @@
 # compositing: captions, 2D->3D scan wipe, light grading, encode
 # uv run --with numpy --with opencv-python-headless --with skia-python python comp.py OUT.mp4 AUDIO.wav [--still f,f,...] [--frames DIR]
-import os,sys,subprocess,glob,numpy as np,cv2,skia
+import os,sys,json,subprocess,glob,numpy as np,cv2,skia
 from multiprocessing import get_context
 Pool=get_context("spawn").Pool
 from plan import *
@@ -28,16 +28,38 @@ def text(c,s,x,y,size,w,col,f,a,b,delay=0,shadow=0):
         q=skia.Paint(AntiAlias=True,Color=skia.Color(0,0,0,int(150*al)),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,14)); c.drawString(s,x,y+(1-e)*size*1.25,ft,q)
     c.drawString(s,x,y+(1-e)*size*1.25,ft,p); c.restore()
 X=112
+def label(c,s,x,y,size,ink,f,a,b):
+    """a name floats in: letter by letter, out of focus to sharp, and drifts off the same way. No panel, no second line"""
+    ft=F('H',size)
+    for i,g in enumerate(s):
+        w=ft.measureText(s[:i]); k=f-a-1.6*i; o=eo(k/20,2.6); q=eio((b-f)/14,1.6); al=o*q
+        if k<=0 or al<=0: continue
+        bl=(1-o)*9+(1-q)*7; yy_=y+(1-o)*34-(1-q)*16; col=INK if ink else WHT; mf=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,bl) if bl>.3 else None
+        c.drawString(g,x+w,yy_,ft,skia.Paint(AntiAlias=True,Color=skia.Color(*((255,255,255,int(120*al)) if ink else (0,0,0,int(130*al)))),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,16)))
+        c.drawString(g,x+w,yy_,ft,skia.Paint(AntiAlias=True,Color=skia.Color(*col,int(255*al)),MaskFilter=mf))
+CRED=os.path.join(BUILD,'credits.json'); CREDITS=json.load(open(CRED,encoding='utf-8')) if os.path.exists(CRED) else []   # [["role",["name",...]],...]; kept out of the repository
 def captions(c,f):
-    """no captions anywhere except the repository name and its address at the very end (place names are real letters in the 3D scene)"""
+    """the names of the six things, then the repository and the thanks at the very end (place names are real letters in the 3D scene)"""
+    for s,a,b,x,y,ink in NAMES:
+        if a<=f<b: label(c,s,x,y,88,ink,f,a,b)
     o=TITLE
     if f<o: return
-    k=eio((f-o)/20); z=9999; sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,int(244*k)),skia.Color(12,20,29,int(226*k)),skia.Color(12,20,29,int(50*k))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
-    text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,z); text(c,'njupt-campus-PCB',X,632,108,'H',WHT,f,o+14,z); wd=F('H',108).measureText('njupt-campus-PCB'); e=eio((f-o-28)/26)
-    if e>0:
-        c.drawRect(skia.Rect.MakeXYWH(X+3,676,wd*e,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED)))
-        text(c,'github.com/liuhuayaxi/njupt-campus-PCB',X+4,750,42,'M',(198,210,222),f,o+42,z)
-        if e<1: c.drawCircle(X+3+wd*e,680.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
+    t=THANKS if CREDITS else 9999; k=eio((f-o)/20); k2=eio((f-t+10)/26); m=lambda u,v:int(k*(u+(v-u)*k2)); sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,m(244,250)),skia.Color(12,20,29,m(226,244)),skia.Color(12,20,29,m(50,150))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
+    text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,t); text(c,'njupt-campus-PCB',X,632,108,'H',WHT,f,o+14,t); wd=F('H',108).measureText('njupt-campus-PCB'); e=eio((f-o-28)/26)*(1-k2)
+    red=lambda w_,y: (c.drawRect(skia.Rect.MakeXYWH(X+3,y,w_,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED))),)
+    if f<t: text(c,'github.com/liuhuayaxi/njupt-campus-PCB',X+4,750,42,'M',(198,210,222),f,o+42,t)
+    if not CREDITS or f<t-10:
+        if e>0: red(wd*e,676)
+        if 0<e<1: c.drawCircle(X+3+wd*e,680.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
+        return
+    # the red line travels up and becomes the rule under the thanks
+    red(wd+(196-wd)*k2,676+(384-676)*k2); text(c,'致谢',X,346,100,'H',GOLD,f,t+8,9999); y=500
+    for i,(role,who) in enumerate(CREDITS):
+        d=t+18+10*i; text(c,role,X,y,46,'M',(158,174,190),f,d,9999); x=X+176; rows=[who[j:j+3] for j in range(0,len(who),3)]
+        for r_ in rows:
+            for j,n_ in enumerate(r_): text(c,n_,x+j*250,y,56,'H',WHT,f,d+4+3*j,9999)
+            y+=88
+        y+=34
 def overlay(img,f):
     rgba=np.dstack([img[:,:,::-1],np.full(img.shape[:2],255,np.uint8)]).copy(); s=skia.Surface(rgba,colorType=skia.kRGBA_8888_ColorType); captions(s.getCanvas(),f); s.flushAndSubmit(); return rgba[:,:,2::-1].copy()
 _ls={}
@@ -95,6 +117,12 @@ yy,xx=np.mgrid[0:H,0:W].astype(np.float32); VIG=(1-.16*np.clip(((xx/W-.5)**2*1.1
 def bloom(im,amt,th=170):
     s=cv2.resize(im,(W//4,H//4),interpolation=cv2.INTER_AREA).astype(np.float32); m=np.clip((s.max(2,keepdims=True)-th)/(255-th),0,1); red=np.clip((s[:,:,2:]-s[:,:,:1]*1.5)/110,0,1); s=s*m*red
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(W,H))*amt
+FLY=26; fly_out=lambda t:float(np.exp(.26*max(0,(t+FLY)/FLY)**2.4)); fly_in=lambda t:float(np.exp(-.20*max(0,1-t/FLY)**3.1))   # same speed, 2.4 % a frame, at the join
+def dive(im,s,t,m=9):
+    """scale about the centre with the blur a real shutter would give: s(t) is the zoom at frame t"""
+    out=0.
+    for j in range(m): z=s(t+.55*(j/(m-1)-.5)); out=out+cv2.warpAffine(im,np.float32([[z,0,W*(1-z)/2],[0,z,H*.46*(1-z)]]),(W,H),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
+    return out/m
 def sunset(k): s=min(100.99,k*101/146); q=int(s); z=s-q; return grade(load('M1',q).astype(np.float32)*(1-z)+load('M1',q+1)*z)
 def engrave(k):
     """the laser line climbs: stone totem above it, white engraving in clear glass below"""
@@ -111,7 +139,7 @@ def redline(im,x,g=1.,tilt=0.):
     d=np.abs(xx-x-tilt*(yy-H/2))[...,None]; im+=np.array([60,70,255],np.float32)*(np.exp(-(d/1.7)**2)*1.25*g)+np.array([22,30,235],np.float32)*(np.exp(-d/9)*.55*g+np.exp(-d/60)*.20*g); return im
 def reveal(im,clip,i,n):
     """frame i of n: the red line opens the real place, filmed from the same camera position, and closes it again"""
-    real=grade(load(clip,(n-1-i) if clip=='R_totem' else i).astype(np.float32)); L,R=wipe(i,n); L*=W; R*=W; L,R=(W-R,W-L) if clip=='R_teach' else (L,R); m=(np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1))[...,None]; im=im*(1-m)+real*m
+    j=n-1-i if clip=='R_totem' else i*(CLIPLEN[clip]-1)/(n-1); q=int(j); z=j-q; real=load(clip,q).astype(np.float32); real=grade(real if z<.02 else real*(1-z)+load(clip,q+1)*z); L,R=wipe(i,n); L*=W; R*=W; L,R=(W-R,W-L) if clip=='R_teach' else (L,R); m=(np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1))[...,None]; im=im*(1-m)+real*m
     for e in (L,R):
         if 0<e<W: im=redline(im,e,1. if i<IN+HOLD else 1.25)
     return im
@@ -129,18 +157,20 @@ def frame(f):
     elif shot=='M1': im=sunset(k)
     elif shot=='B': im=take(k+LOCK)
     elif shot=='L' and k<LASER1+14: im=engrave(k)
-    else: im=load(shot,min(k,RENDER[shot]-1)).astype(np.float32)
-    if shot=='J':
-        for i_,c_ in enumerate(CUTS):
-            if c_<=k<c_+DIS: q=eio((k-c_+1)/(DIS+1),1.4); im=load('J',JLEN+DIS*i_+k-c_).astype(np.float32)*(1-q)+im*q
+    else:
+        im=load(shot,min(k,RENDER[shot]-1)).astype(np.float32)
+        if k>=RENDER[shot]: z=1+.03*((k-RENDER[shot]+1)/180)**1.6; im=cv2.warpAffine(im,np.float32([[z,0,W*(1-z)/2],[0,z,H*(1-z)/2]]),(W,H),flags=cv2.INTER_CUBIC)   # behind the thanks the picture only creeps on
     # overlaps: the outgoing shot keeps running underneath
-    if shot=='M6' and k<26: q=eio((k+1)/27,1.6); a=sunset(120+k); g_=np.clip(1-abs(q-.5)*2,0,1); im=a*(1-q)+im*q; im=im+(cv2.GaussianBlur(cv2.resize(im,(W//8,H//8)),(0,0),12).repeat(8,0).repeat(8,1)*.22+np.array([14,30,44],np.float32))*g_
-    for s_,p_,n_,e_ in (('E','B',12,1.6),('G','E',12,1.6),('S','L',5,1.),('J','K',11,1.5)):
-        if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(RENDER[p_]-1,{'B':RENDER['B'],'E':239,'L':420,'K':KJ}[p_]+k)).astype(np.float32)*(1-q)+im*q
+    if shot=='M1' and k>=120-FLY: im=dive(im,fly_out,k-120)   # one flight through both aerials: it gathers speed in the first and slows down in the second
+    if shot=='M6' and k<FLY: q=eio((k+1)/9,1.5); im=dive(im,fly_in,k); im=im if q>=1 else dive(sunset(120+k),fly_out,k)*(1-q)+im*q
+    for s_,p_,n_,e_ in (('E','B',12,1.6),('G','E',12,1.6),('P','L',14,1.5),('J','K',11,1.5)):
+        if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(RENDER[p_]-1,{'B':RENDER['B'],'E':239,'L':390,'K':KJ}[p_]+k)).astype(np.float32)*(1-q)+im*q
+    if shot=='S' and k<20:   # colour runs into the drawing from the middle of the library outwards
+        old=load('P',min(RENDER['P']-1,330+k)).astype(np.float32); r_=-.5+2.3*eio((k+1)/21,1.2); q=np.hypot(xx-W/2,(yy-H*.52)*1.25)/(W/2); m=np.clip((r_-q)/.5+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m
     if shot=='K' and k<36:   # gold spreads over the print from the middle of the crest
         old=load('S',min(RENDER['S']-1,480+k)).astype(np.float32); R=-.35+2.2*eio((k+1)/37,1.15); q=np.hypot(xx-W/2,(yy-H/2)*1.1)/(W/2); m=np.clip((R-q)/.60+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m; im+=np.array([70,170,255],np.float32)*(np.exp(-((q-R)/.13)**2)*.24*min(1,(36-k)/10))[...,None]
     im=im*VIG
-    if f>=TITLE: im=overlay(np.clip(im,0,255).astype(np.uint8),f).astype(np.float32)
+    if f>=TITLE or any(a<=f<b for _,a,b,*_r in NAMES): im=overlay(np.clip(im,0,255).astype(np.uint8),f).astype(np.float32)
     if f<14: im*=(f/14)**1.3
     if f>=N-16: im*=max(0,(N-1-f)/15)**1.2
     rng=np.random.default_rng(f); g=cv2.resize(rng.normal(0,1,(H//2,W//2)).astype(np.float32),(W,H))*1.4
