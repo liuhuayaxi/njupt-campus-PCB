@@ -42,7 +42,7 @@ def glow(name,col,gain):
     m=bpy.data.materials.new(name); n=N(nodes(m)); ng=n('ShaderNodeValue'); ng.name='night'; NIGHT.append(ng.outputs[0]); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeBsdfPrincipled',{'Base Color':(.85,.83,.78,1),'Roughness':.35,'Emission Color':(*col,1),'Emission Strength':n.math('MULTIPLY',ng.outputs[0],gain)}).outputs[0]}); m.cycles.emission_sampling='NONE'; return m
 def text3d(s,size,mat,ext=.004,font='heavy'):
     p=next(q for q in (BUILD+font+'.otf',os.path.expanduser('~/Library/Fonts/SourceHanSansCN-Heavy.otf'),'/usr/share/fonts/opentype/noto/NotoSansCJK-%s.ttc'%('Medium' if font=='medium' else 'Black')) if os.path.exists(q)); ft=bpy.data.fonts.get(os.path.basename(p)) or bpy.data.fonts.load(p,check_existing=True)
-    cu=bpy.data.curves.new(s,'FONT'); cu.font=ft; cu.body=s; cu.size=size; cu.extrude=ext; cu.bevel_depth=ext*.3; cu.align_x='CENTER'; cu.align_y='BOTTOM'; cu.space_character=1.12; o=bpy.data.objects.new('t_'+s,cu); bpy.context.collection.objects.link(o); cu.materials.append(mat); return o
+    cu=bpy.data.curves.new(s,'FONT'); cu.font=ft; cu.body=s; cu.size=size; cu.extrude=ext; cu.bevel_depth=ext*.3 if size>.12 else 0.; cu.offset=-size*(.004 if size>.12 else .013); cu.align_x='CENTER'; cu.align_y='BOTTOM'; cu.space_character=1.18; o=bpy.data.objects.new('t_'+s,cu); bpy.context.collection.objects.link(o); cu.materials.append(mat); return o
 def offset(P,d):   # inward offset of a polygon by moving every vertex along its bisector, good enough for soft hill outlines
     P=np.array(P,float); n=len(P); a=np.roll(P,1,0); b=np.roll(P,-1,0); t=b-a; t/=np.linalg.norm(t,axis=1)[:,None]+1e-9; ar=(P[:,0]*b[:,1]-b[:,0]*P[:,1]).sum(); nrm=np.c_[-t[:,1],t[:,0]]*(1 if ar>0 else -1); return P+nrm*d
 def resample(P,n,smooth=6):
@@ -102,7 +102,7 @@ def city(night=1.):
     pool=simple('resin',(.012,.040,.075,1),.045,spec=.6); L2=[px(x,y)[:2] for x,y in((838,1522),(866,1522),(890,1544),(884,1572),(850,1602),(836,1610),(834,1560))]
     for P in(CITY['shapes']['lake1'],L2): b=MB(); R=resample(P,90); cx,cy=R.mean(0); b.prism([(float(x-cx),float(y-cy)) for x,y in R],0,.010,pool); o=bpy.data.objects.new('lake',b.mesh('lake')); bpy.context.collection.objects.link(o); o.location=(cx,cy,TOP); out.append((o,cx,cy))
     # street lamps: surface-mount LEDs
-    b=MB(); b.box(-.0060,.0060,-.0045,.0045,0,.0065,simple('ledbody',(.70,.70,.68,1),.5),glow('led',(1.,.66,.32),7.),c=.0015); led=b.mesh('led'); pts=[]
+    b=MB(); b.box(-.0046,.0046,-.0036,.0036,0,.0052,simple('ledbody',(.70,.70,.68,1),.5),glow('led',(1.,.66,.32),7.),c=.0015); led=b.mesh('led'); pts=[]
     for x in(711,746): pts+=[(x,y) for y in range(1238,1720,24)]
     for (xa,ya),(xb,yb),c in(((745,1064),(846,1083),7),((868,1040),(892,975),4),((922,955),(925,890),4),((520,1640),(690,1640),8),((770,1658),(900,1600),7),((452,1240),(510,1235),3)): pts+=[(xa+(xb-xa)*i/(c-1),ya+(yb-ya)*i/(c-1)) for i in range(c)]
     for x,y in pts: g=px(x,y); o=bpy.data.objects.new('led',led); bpy.context.collection.objects.link(o); o.location=(g.x,g.y,TOP); out.append((o,g.x,g.y))
