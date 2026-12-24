@@ -99,7 +99,7 @@ def city(night=1.):
         for i in range(cnt): Q=R.mean(0)+(resample(R,n,3*i)-R.mean(0))*(1-step*i); b.prism([(float(x-cx),float(y-cy)) for x,y in Q],dz*i,dz*(i+1)-.002,fr,pcbw)
         o=bpy.data.objects.new('hill',b.mesh('hill')); bpy.context.collection.objects.link(o); o.location=(cx,cy,TOP); out.append((o,cx,cy))
     stack(CITY['shapes']['hill2'],.150,.034,6); stack([px(x,y)[:2] for x,y in((757,1236),(828,1236),(843,1330),(874,1478),(757,1502))],.050,.011,2)
-    pool=simple('resin',(.012,.040,.075,1),.045,spec=.6); L2=[px(x,y)[:2] for x,y in((838,1522),(866,1522),(890,1544),(884,1572),(850,1602),(836,1610),(834,1560))]
+    pool=simple('resin',(.012,.045,.080,1),.34,spec=.30); L2=[px(x,y)[:2] for x,y in((838,1522),(866,1522),(890,1544),(884,1572),(850,1602),(836,1610),(834,1560))]
     for P in(CITY['shapes']['lake1'],L2): b=MB(); R=resample(P,90); cx,cy=R.mean(0); b.prism([(float(x-cx),float(y-cy)) for x,y in R],0,.010,pool); o=bpy.data.objects.new('lake',b.mesh('lake')); bpy.context.collection.objects.link(o); o.location=(cx,cy,TOP); out.append((o,cx,cy))
     # street lamps: surface-mount LEDs
     b=MB(); b.box(-.0046,.0046,-.0036,.0036,0,.0052,simple('ledbody',(.70,.70,.68,1),.5),glow('led',(1.,.66,.32),7.),c=.0015); led=b.mesh('led'); pts=[]

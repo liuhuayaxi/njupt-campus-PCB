@@ -1,4 +1,4 @@
-# original score + sound design, synthesised from scratch (120 BPM, 72 bars): python music.py OUT.wav
+# original score + sound design, synthesised from scratch (120 BPM, 74 bars): python music.py OUT.wav
 import sys,numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
@@ -47,12 +47,12 @@ def noise_sweep(d,f0,f1,pk=.6,q=.6):
     u=np.linspace(0,1,n); return out*np.where(u<pk,(u/pk)**2.2,((1-u)/(1-pk))**1.6)[:,None]
 def impact(g=1.):
     t=T(2.6); s=np.sin(2*np.pi*(36*t+38/9*(1-np.exp(-9*t))))*np.exp(-t*2.1); n=flt(rng.normal(size=(len(t),2)),'low',2600)*np.exp(-t*5)[:,None]*.45; return (np.tanh(s*1.6)[:,None]+n)*g*.7
-# ---- harmony: 72 bars of 2 s. Sections follow the edit in plan.py
+# ---- harmony: 74 bars of 2 s. Sections follow the edit in plan.py
 F_=dict(b=41,c=[53,57,60,67],s=[65,67,69,72,77,79]); C_=dict(b=36,c=[52,55,60,62],s=[64,67,72,74,76,79]); D_=dict(b=38,c=[53,57,62,64],s=[62,65,69,74,76,77]); B_=dict(b=34,c=[53,58,62,69],s=[65,69,70,74,77,81])
-fr=lambda f:f/30.; BAR=72; LOOP=[F_,C_,D_,B_]; bf=lambda f:B0+f   # bf: frame of shot B -> film frame
-PR=[B_,F_, D_,D_,B_, D_,D_,B_,F_,C_,D_,B_,F_,C_,D_,B_,C_,C_]+[F_,C_,D_,B_,F_,C_,D_,B_,F_,C_]+[D_,D_,B_,B_]+[F_,C_,D_,B_,C_]+[F_,C_,D_]+[B_,F_,D_,B_,C_]+[F_,C_,D_,C_]+[D_,D_,B_,B_,C_]+[F_,C_,D_]+[F_,B_,D_,C_,C_]+[F_,C_,D_,B_,C_]+[F_,C_]+[B_,C_,F_]
-#    opening            the walk by night                          daylight, the boards              the shadow        the orbit          laser        glass to print     stands         peel              burst         medal              the family           title     thanks
-AIR={0,1}; TENSE={2,3,4}; RUN=set(range(5,18)); FULL=set(range(18,28))|{45,46,47}|{54,55,56}|set(range(62,67)); HALF=set(range(32,40))|{67,68}; SOFT=set(range(28,32))|set(range(40,45))|{48,53}|set(range(57,62))|{69,70,71}; HUSH={49,50,51,52}
+fr=lambda f:f/30.; BAR=74; LOOP=[F_,C_,D_,B_]; bf=lambda f:B0+f   # bf: frame of shot B -> film frame
+PR=[B_,F_, D_,D_,B_, D_,D_,B_,F_,C_,D_,B_,F_,C_,D_,B_,C_,C_]+[F_,C_,D_,B_,F_,C_,D_,B_,F_,C_]+[D_,D_,B_,B_]+[F_,C_,D_,B_,C_]+[F_,C_,D_]+[B_,F_,D_,B_,F_,C_]+[F_,C_,D_,C_]+[F_,B_]+[D_,D_,B_,C_]+[F_,C_,D_]+[F_,B_,D_,C_,C_]+[F_,C_,D_,B_,C_]+[F_,C_]+[B_,C_,F_]
+#    opening, the walk by night, daylight and the boards, the shadow, the orbit, laser, glass to print, stands, the sheet, peel, burst, medal, the family, title, thanks
+AIR={0,1}; TENSE={2,3,4}; RUN=set(range(5,18)); FULL=set(range(18,28))|{46,47,48}|{56,57,58}|set(range(64,69)); HALF=set(range(32,40))|{69,70}; SOFT=set(range(28,32))|set(range(40,46))|{49,50,51,55}|set(range(59,64))|{71,72,73}; HUSH={52,53,54}
 ARP=[0,2,4,1,3,5,2,4,0,3,5,1,4,2,5,3]; MA=[(0,72),(.75,74),(1.5,77),(2.5,81),(3,79)]; MB=[(0,79),(.75,77),(1.5,74),(3,72)]; MC=[(0,81),(1.5,79),(2.5,77),(3.25,74)]
 assert len(PR)==BAR,len(PR)
 def key_(m,g=1.):   # soft felt piano: a few decaying partials with a little hammer noise
@@ -82,12 +82,12 @@ for b,ch in enumerate(PR):
         add('lead',key_(ch['b']+12),t0,.42 if b in AIR else .2,-.2)
     if full:
         for p,m in (MA if b%4 in(0,2) else MB if b%4==1 else MC): add('lead',bell(m),t0+p*BT,.42,-.15)
-    if b in(33,35,41,43,58,60,69): add('lead',bell(84,2.4),t0,.28,.2); add('lead',bell(81,2.),t0+1.,.22,-.2)
+    if b in(33,35,41,43,45,51,60,62,71): add('lead',bell(84,2.4),t0,.28,.2); add('lead',bell(81,2.),t0+1.,.22,-.2)
     if full:
         for q in range(4): kicks.append(t0+q*BT); add('drum',hat(.11),t0+(q+.5)*BT,.36)
         for q in(1,3): add('drum',CLAP,t0+q*BT,.62)
         for k in range(16): add('drum',hat(.028),t0+k*.125,.16 if k%4 else .08,.3*(-1)**k)
-        if b in(21,24,27,47,56,64,66):
+        if b in(21,24,27,48,58,66,68):
             for k in range(4): add('drum',CLAP,t0+1.5+k*.125,.22+.1*k)
     elif b in HALF:
         kicks+=[t0,t0+.75]; add('drum',CLAP,t0+1.,.6)
@@ -95,11 +95,11 @@ for b,ch in enumerate(PR):
     elif b in RUN:
         kicks+=[t0]+([t0+1.] if b>8 else [])
         for k in range(8): add('drum',hat(.03),t0+k*.25,.06+.009*(b-5),.3*(-1)**k)
-    elif b in SOFT and b<69:
+    elif b in SOFT and b<71:
         kicks.append(t0)
         for k in range(8): add('drum',hat(.03),t0+k*.25,.09 if k%2 else .05,.3*(-1)**k)
 for k in kicks: add('kick',KICK,k,.86)
-kicks.append(138.); add('kick',KICK,138.,.86)
+kicks.append(142.); add('kick',KICK,142.,.86)
 # ---- duck the band while the real place is on screen, and under the peel
 duck=np.ones(N+SR*4)
 def window(a,b,g,ra=.25,rb=.3):
@@ -113,7 +113,7 @@ def bird(t_,g,pan):
     b=rng.uniform(3200,4700)
     for k in range(rng.integers(2,6)):
         d=rng.uniform(.045,.10); u=T(d); f=b*(1+rng.uniform(-.1,.12)+rng.uniform(-.25,.25)*(u/d)+.03*np.sin(2*np.pi*rng.uniform(25,45)*u)); add('fx',np.sin(2*np.pi*np.cumsum(f)/SR)*np.sin(np.pi*u/d)**2,t_,g,pan); t_+=d+rng.uniform(.02,.09)
-add('fx',breeze(4.6),0,.26); [bird(t_,.05,p) for t_,p in((.7,-.6),(1.6,.5),(2.7,-.2),(3.3,.7))]
+add('fx',breeze(6.4),0,.26); add('fx',noise_sweep(2.9,220,3400,.66,.8),fr(66),.60); [bird(t_,.05,p) for t_,p in((.7,-.6),(1.6,.5),(2.7,-.2),(3.3,.7))]
 for nm,cl,b,n,_ in STOPS:
     a,z=fr(bf(b+2)),fr(bf(b+n)); add('fx',breeze(z-a+.3),a,.30); [bird(a+x*(z-a),.055,p) for x,p in((.28,-.5),(.50,.6),(.72,-.1))]
     if cl=='R_gate': n_=int((z-a+.2)*SR); add('fx',flt(rng.normal(size=(n_,2)),'high',2600,1)*(np.minimum(1,np.minimum(np.arange(n_),n_-np.arange(n_))/(.4*SR)))[:,None],a,.045)
@@ -139,7 +139,7 @@ for k in range(46): q=k/46; click(fr(s0+104)+2.3*q+.02*rng.random(),.16*(1-.5*q)
 add('fx',noise_sweep(3.,260,7000,.95),fr(s0+90),.7); add('fx',noise_sweep(2.8,4200,260,.2,.8),fr(300)+.1,.5)
 def pop(t_,g,f=420,pan=0.): u=T(.14); add('fx',np.sin(2*np.pi*np.cumsum(f+1300*(u/.14))/SR)*np.exp(-u*26),t_,g,pan)
 for k,f_ in enumerate((164,310,444,ORB0+34)): add('lead',bell(76+[0,3,5,7][k],1.6),fr(bf(f_)),.20,.2)
-for k,f_ in enumerate((890,926,950,964,980)): pop(fr(bf(f_)),.20,420+50*k)
+for k,f_ in enumerate([d[4] for d in DAYNAMES]): pop(fr(bf(f_)),.20,420+50*k)
 for a,b,g in((276,330,.55),(414,466,.45),(598,668,.50),(668,800,.34),(788,900,.62),(900,1010,.36)): add('fx',noise_sweep(fr(b-a),300,3200,.5,.8),fr(bf(a)),g)
 for k in range(60): q=k/60; click(fr(bf(LIFTOFF+80))+2.*q,.10,230-90*q,.8*np.sin(k*2.3))
 add('fx',noise_sweep(2.6,2600,240,.3,.8),fr(bf(LIFTOFF+70)),.45)
@@ -160,7 +160,7 @@ u=T(d_); add('fx',np.sin(2*np.pi*np.cumsum(180*2**(1.2*u/d_))/SR)*(.5+.5*np.sin(
 add('fx',noise_sweep(fr(SPIN[1]-SPIN[0]),240,1700,.5,.7),fr(L0+SPIN[0]),.46)   # the block turns
 n_=int(fr(MELT[1]-MELT[0]+30)*SR); u=np.linspace(0,1,n_)   # the glass melts away: a rubbed wine glass that opens into air
 for k,(m_,g_) in enumerate(((81,.5),(88,.4),(93,.3),(100,.18))): f_=hz(m_)*(1+.004*np.sin(2*np.pi*(4.6+.3*k)*u*n_/SR)); add('fx',np.sin(2*np.pi*np.cumsum(f_)/SR)*np.sin(np.pi*u)**1.5*(.75+.25*np.sin(2*np.pi*(1.1+.4*k)*u*n_/SR)),fr(L0+MELT[0]),.055*g_/.5,(-.5,.4,-.2,.6)[k])
-add('fx',noise_sweep(fr(PAPER[1]-LIGHTUP[0]+20),500,7500,.80,.8),fr(L0+LIGHTUP[0]),.40); add('fx',flt(slot0(.9),'low',5200,1),fr(L0+PAPER[0]+6),.20)   # light comes up, the white of the board with it
+add('fx',noise_sweep(fr(WAVE[1]-WAVE[0]+26),500,7500,.70,.8),fr(L0+WAVE[0]-14),.42); add('fx',flt(slot0(.9),'low',5200,1),fr(L0+WAVE[0]+8),.20); add('lead',bell(88,3.),fr(L0+WAVE[0]+4),.22,.1)   # light comes up, the white of the board with it
 def knock(t_,g,f,pan,dec=26.,ring=0.):   # a board seating in its slot
     u=T(.5); x=np.sin(2*np.pi*f*u)*np.exp(-u*dec)+.6*np.sin(2*np.pi*f*2.76*u)*np.exp(-u*dec*1.7)+.55*flt(rng.normal(size=len(u)),'band',[900,7000])*np.exp(-u*130)+ring*(np.sin(2*np.pi*1870*u)+.6*np.sin(2*np.pi*3120*u))*np.exp(-u*13); add('fx',x,t_,g,pan)
 add('fx',noise_sweep(2.6,2600,300,.30,.8),fr(P0+6),.48)   # back, and back, and it is a board
@@ -173,7 +173,7 @@ add('lead',bell(89,3.),fr(L0+LASER1+2),.30,.1)
 def slot(name,a,d,fi=.004,fo=.05,rate=1.):   # a slice of a recording, d seconds long, played at another speed if asked
     x=rec[name][int(a*SR):int((a+d*rate)*SR)]; n=int(len(x)/rate); g=np.arange(n)*rate; x=np.stack([np.interp(g,np.arange(len(x)),x[:,c]) for c in(0,1)],1); e=np.minimum(1,np.minimum(np.arange(n)/(fi*SR),(n-np.arange(n))/(fo*SR))); return x*e[:,None]/(np.abs(x).max()+1e-9)
 for k in range(26): q=k/26; pop(fr(S0)+.62*q+.012*rng.random(),.055+.05*np.sin(np.pi*q),620+900*q,.8*np.sin(k*2.2))   # colour runs into the drawing
-add('fx',noise_sweep(1.0,700,5200,.4,.9),fr(S0)-.06,.34); add('fx',noise_sweep(2.4,2200,320,.3,.7),fr(S0+8),.40); add('lead',bell(84,2.4),fr(S0+3),.22,.1); add('lead',bell(89,2.4),fr(S0+11),.16,-.2)
+add('fx',noise_sweep(1.0,700,5200,.4,.9),fr(S0)-.06,.34); add('fx',noise_sweep(2.4,2200,320,.3,.7),fr(S0+8),.40); add('lead',bell(84,2.4),fr(S0+3),.22,.1); add('lead',bell(89,2.4),fr(S0+11),.16,-.2); add('fx',noise_sweep(fr(66),260,2400,.55,.7),fr(S0+102),.42)
 x=sounds.peel_take(SR); x=flt(x,'high',170,1); x=x-.45*flt(x,'high',7500,1); x/=np.percentile(np.abs(x),99.8); u=np.linspace(0,1,len(x))[:,None]; add('fx',np.clip(x,-1.15,1.15)*(.62+.38*u),fr(S0+PEEL0),.50,.05)
 add('fx',flt(slot('page',.35,1.15,.02,.5,1.12),'low',6500,1),fr(S0+PEEL1)+.02,.34)   # it comes free and flaps as it turns over
 # the rest start to tremble: handled paper, rattled faster and louder, over a rising rumble
@@ -202,7 +202,7 @@ for f_ in(K0+165,K0+193,K0+225): add('fx',noise_sweep(.6,900,6000,.5,.9),fr(f_),
 ding(fr(J0+104),.16)
 add('fx',noise_sweep(2.6,240,2400,.45,.7),fr(J0+96),.55)
 for f_,g_,fq,pn in((112,.40,230,.1),(116,.34,260,-.55),(116,.34,300,.5),(122,.30,285,-.8),(122,.30,240,.8),(134,.40,150,.5),(138,.44,120,0.),(142,.40,140,-.5)): t_=fr(J0+f_); add('fx',noise_sweep(.8,300,1800,.85,.8),t_-.70,.14); knock(t_,g_,fq,pn)   # they glide in as the camera sets off
-for a,b,g in((150,206,.46),(200,250,.44),(236,290,.44),(282,376,.62)): add('fx',noise_sweep(fr(b-a),260,3000,.5,.8),fr(J0+a),g)   # past the crystal, the column, the stickers, and out
+for a,b,g in((104,176,.40),(168,222,.40),(214,262,.36),(286,376,.62)): add('fx',noise_sweep(fr(b-a),260,3000,.5,.8),fr(J0+a),g)   # past the crystal, the column, the stickers, and out
 add('lead',bell(93,2.6),fr(J0+180),.14,.4); add('lead',bell(86,2.6),fr(J0+236),.14,0.); add('lead',bell(89,2.6),fr(J0+272),.14,-.4)
 add('fx',noise_sweep(1.8,350,8000,.94,.7),fr(TITLE-16)-1.8,.5); add('fx',noise_sweep(1.2,400,3600,.6,.8),fr(THANKS-14)-.4,.24); add('lead',bell(77,3.2),fr(THANKS+8),.22,.1); add('lead',bell(84,3.2),fr(THANKS+28),.18,-.2)
 # ---- mix

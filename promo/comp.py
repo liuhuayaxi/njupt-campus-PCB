@@ -13,7 +13,7 @@ def neutral(c):
     """scene-linear -> code values 0..TOP. The Khronos PBR Neutral curve the previews are rendered with; for HDR the shoulder runs up to the peak of the screen instead of paper white"""
     c=np.maximum(c,0).astype(np.float32); x=c.min(2,keepdims=True); c=c-np.where(x<.08,x-6.25*x*x,.04); pk=c.max(2,keepdims=True); s=.8-.04; d=HMAX-s; m=pk>s
     n=np.where(m,HMAX-d*d/np.maximum(pk+d-s,1e-6),pk); c=c*np.where(m,n/np.maximum(pk,1e-6),1.); g=np.where(m,1-1/(.15*(pk-n)+1),0.); return (enc(c*(1-g)+n*g)*255).astype(np.float32)
-LAST=lambda shot:RENDER[shot]-1/SUB
+LAST=lambda shot:RENDER[shot]-LEAD.get(shot,0)-1/SUB
 INK=(14,23,33); WHT=(255,255,255); GOLD=(236,182,92); RED=(240,52,34); PANEL=(15,25,36); PW=730
 def font(w):
     c={'H':[os.path.join(BUILD,'heavy.otf'),'~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':[os.path.join(BUILD,'medium.otf'),'~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc']}[w]
@@ -52,10 +52,10 @@ def captions(c,f):
         if a<=f<b: label(c,s,x,y,88,ink,f,a,b)
     o=TITLE
     if f<o: return
-    t=THANKS if CREDITS else 9999; k=eio((f-o)/20); k2=eio((f-t+10)/26); m=lambda u,v:int(k*(u+(v-u)*k2)); sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,m(244,250)),skia.Color(12,20,29,m(226,244)),skia.Color(12,20,29,m(50,150))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
+    t=THANKS if CREDITS else 9999; k=eio((f-o)/20); k2=eio((f-t+10)/26); m=lambda u,v:int(k*(u+(v-u)*k2)); sh=skia.GradientShader.MakeLinear([skia.Point(0,0),skia.Point(W,0)],[skia.Color(12,20,29,m(244,250)),skia.Color(12,20,29,m(226,244)),skia.Color(12,20,29,m(96,160))],[0.,.42,.86]); c.drawRect(skia.Rect.MakeWH(W,H),skia.Paint(Shader=sh))
     text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,t); text(c,'njupt-campus-PCB',X,632,108,'H',WHT,f,o+14,t); wd=F('H',108).measureText('njupt-campus-PCB'); e=eio((f-o-28)/26)*(1-k2)
     red=lambda w_,y: (c.drawRect(skia.Rect.MakeXYWH(X+3,y,w_,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED))),)
-    if f<t: text(c,'github.com/liuhuayaxi/njupt-campus-PCB',X+4,750,42,'M',(198,210,222),f,o+42,t)
+    if f<t: text(c,'github.com/liuhuayaxi/njupt-campus-PCB',X+4,758,51,'M',(214,224,234),f,o+30,t)
     if not CREDITS or f<t-10:
         if e>0: red(wd*e,676)
         if 0<e<1: c.drawCircle(X+3+wd*e,680.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
@@ -78,7 +78,7 @@ def load(shot,k):
     if shot[0]=='M' or shot[:2]=='R_':
         d=os.path.join(BUILD,'foot',shot); p=f'{d}/{k+1:04d}.jpg'
     else:
-        L=listing(shot); k=int(round(k*SUB))
+        L=listing(shot); k=int(round((k+LEAD.get(shot,0))*SUB))
         if k not in L and (not L or '--strict' in sys.argv): raise SystemExit(f'missing {shot} {k}')
         p=L[k] if k in L else L[min(L,key=lambda q:abs(q-k))]
     if p.endswith('.exr'):
@@ -122,8 +122,8 @@ def morph(k):
     q=np.array([[-BW/2,BH/2],[BW/2,BH/2],[BW/2,-BH/2],[-BW/2,-BH/2]]); cu,sk=GM(); hh,ww=cu.shape; uvx=((mx/BW+.5)*ww).astype(np.float32); uvy=((.5-my/BH)*hh).astype(np.float32); uvx[~g]=-9; uvy[~g]=-9
     lod=np.clip(t/9.,0,1)[...,None]; ln=cv2.remap(cu,uvx,uvy,cv2.INTER_LINEAR)[...,None]/255.; si=cv2.remap(sk,uvx,uvy,cv2.INTER_LINEAR)[...,None]/255.
     rnd=np.sin(np.floor(mx*5.)*12.9898+np.floor(my*3.2)*78.233)*43758.5453; rnd=(rnd-np.floor(rnd)); rnd=.5+(rnd-.5)*np.clip(1.5-t/2.6,0,1); rnd[~g]=.5
-    f1=H*1.06-H*1.16*eio((k-46)/70,1.7); f2=H*1.12-H*1.34*eio((k-92)/82,1.8)
-    m1=np.clip((yy-f1)/46+.5,0,1)[...,None]; near=np.exp(-np.clip((yy-f1),0,None)/110)[...,None]*m1
+    f1=H*1.06-H*1.30*eio((k-46)/74,1.7); f2=H*1.12-H*1.34*eio((k-92)/82,1.8)
+    m1=np.clip((yy-f1)/np.where(g,46.,46.+300*np.clip((H*.42-yy)/(H*.12),0,1))+.5,0,1)[...,None]; near=np.exp(-np.clip((yy-f1),0,None)/110)[...,None]*m1
     dim=1-.62*m1*np.clip((k-46)/60,0,1); base=ph*dim*(1-m1*np.array([-.04,.05,.16],np.float32)*np.clip((k-46)/60,0,1))
     lines=ln*np.array([70,176,255],np.float32)*(.85+1.3*near)+si*np.array([235,225,215],np.float32)*(.28+.6*near); lines=lines*m1*(1-.45*lod); gl=cv2.resize(cv2.GaussianBlur(cv2.resize(lines,(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),5),(PX,PY)); out=base*(1-.72*np.maximum(ln,si*.5)*m1)+lines+gl*.75
     if k>=72:
@@ -138,15 +138,22 @@ yy,xx=np.mgrid[0:PY,0:PX].astype(np.float32)/U; VIG=(1-.16*np.clip(((xx/W-.5)**2
 def bloom(im,amt,th=170):
     s=cv2.resize(im,(W//4,H//4),interpolation=cv2.INTER_AREA).astype(np.float32); m=np.clip((s.max(2,keepdims=True)-th)/(255-th),0,1); red=np.clip((s[:,:,2:]-s[:,:,:1]*1.5)/110,0,1); s=s*m*red
     g=cv2.GaussianBlur(s,(0,0),7)*.8+cv2.GaussianBlur(s,(0,0),26)*.9; return im.astype(np.float32)+cv2.resize(g,(PX,PY))*amt
-FLY=26; fly_out=lambda t:float(np.exp(.26*max(0,(t+FLY)/FLY)**2.4)); fly_in=lambda t:float(np.exp(-.20*max(0,1-t/FLY)**3.1))   # same speed, 2.4 % a frame, at the join
-def dive(im,s,t,m=9):
-    """scale about the centre with the blur a real shutter would give: s(t) is the zoom at frame t. Below 1 the borders stay where they are and only the middle is smaller, so nothing from outside the picture is needed"""
-    out=0.; cx,cy=W/2,H*.46; im=im.astype(np.float32)
+LIBM1,LIBM6=(1130.,496.),(1041.,462.); JOIN=2.35; MOVE=34   # the library in both aerials (px); how much larger it is in the first; frames the second takes to open out
+def dive(im,s,c,t,m=9):
+    """zoom by s(t) about the point c(t) of the picture, which is carried to the place it has on the screen, with the blur of a real shutter"""
+    out=0.; im=im.astype(np.float32)
     for j in range(m):
-        z=s(t+.55*(j/(m-1)-.5))
-        if z>=1: out=out+cv2.warpAffine(im,np.float32([[z,0,U*cx*(1-z)],[0,z,U*cy*(1-z)]]),(PX,PY),flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); continue
-        u=(xx-cx)/cx; v=np.where(yy<cy,(yy-cy)/cy,(yy-cy)/(H-1-cy)); q=1/z; out=out+cv2.remap(im,(U*(cx+cx*u*(q-(q-1)*u*u))).astype(np.float32),(U*(cy+np.where(yy<cy,cy,H-1-cy)*v*(q-(q-1)*v*v))).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+        u=t+.5*(j/(m-1)-.5); z=s(u); (cx,cy),(sx,sy)=c(u); tx,ty=sx-z*cx,sy-z*cy; tx=min(0.,max(W*(1-z),tx)); ty=min(0.,max(H*(1-z),ty)); out=out+cv2.warpAffine(im,np.float32([[z,0,U*tx],[0,z,U*ty]]),(PX,PY),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
     return (out/m).astype(np.float32)
+mixp=lambda a,b,q:(a[0]+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q)
+SPOT=(985.,505.)   # where the library stands on the screen when the two pictures change over
+def z1(t): u=max(0.,min(1.15,(t+120)/120)); return float(np.exp(.02*u+.20*u**2.7))
+def c1(t): u=max(0.,min(1.15,(t+120)/120)); return LIBM1,mixp(LIBM1,SPOT,min(1.,u**2.7))
+def z6(t): u=max(0.,min(1.,(t+5)/(MOVE+5))); return float(np.exp(np.log(JOIN*np.exp(.22))*(1-eio(u,1.75))))
+def c6(t): u=max(0.,min(1.,(t+5)/(MOVE+5))); return LIBM6,mixp(SPOT,LIBM6,eio(u,1.75))
+WARM=np.array([.86,.99,1.09],np.float32)
+def push(f):   # the camera keeps creeping forward while the campus turns into the board, and hands over to the camera of shot B once that has got going
+    return 1+.075*eio((f-150)/160,1.3)*(1-eio((f-322)/120,1.6))
 def sunset(k): return grade(real('M1',min(100.99,k*101/146)))
 def engrave(k):
     """the laser line climbs: stone totem above it, white engraving in clear glass below"""
@@ -154,7 +161,11 @@ def engrave(k):
     if k<LASER0: y=H+60+(y-H-60)*max(0,k/LASER0) if y<H else H+60
     if k>=LASER1: y=y-(y+80)*eio((k-LASER1+1)/14,1.6)
     x=W/2+L/36*W*(q@r)/(q@d); on=(np.clip((xx-x+104)/16,0,1)*np.clip((x+176-xx)/16,0,1))[...,None]; im[:,:,1]=np.where(on[...,0]>0,im[:,:,1],np.minimum(im[:,:,1],np.maximum(im[:,:,0],im[:,:,2])*1.04))   # green belongs to the column and to nothing beside it
-    m=np.clip((yy-y)/5+.5,0,1)[...,None]; g=np.clip(im[:,:,1:2]-np.maximum(im[:,:,:1],im[:,:,2:])*1.15,0,255); g[:28*U]=g[28*U:28*U+1]; beams=on*g*np.array([.42,1.25,.35],np.float32); out=(st+beams)*(1-m)+im*m; dd=np.abs(yy-y)[...,None]; out+=np.array([90,255,120],np.float32)*(np.exp(-(dd/1.5)**2)*.85+np.exp(-dd/22)*.20)*(1 if k<LASER1 else 1-(k-LASER1)/14.); return out
+    e_=[]
+    for sx_ in(-5,5):
+        for sy_ in(-5,5): v=np.array([sx_,sy_,max(0.,min(10.,laser_z(k)))])-P; e_.append(W/2+L/36*W*(v@r)/(v@d))
+    xa,xb=min(e_),max(e_); ins=(np.clip((xx-xa)/5+.5,0,1)*np.clip((xb-xx)/5+.5,0,1))[...,None]   # the block, at the height of the laser
+    sf=5+300*np.clip(np.maximum(xa-xx,xx-xb)/260,0,1); m=np.clip((yy-y)/sf+.5,0,1)[...,None]; m=m*m*(3-2*m); g=np.clip(im[:,:,1:2]-np.maximum(im[:,:,:1],im[:,:,2:])*1.15,0,255); g[:28*U]=g[28*U:28*U+1]; beams=on*g*np.array([.42,1.25,.35],np.float32); out=(st+beams)*(1-m)+im*m; dd=np.abs(yy-y)[...,None]; out+=ins*np.array([90,255,120],np.float32)*(np.exp(-(dd/1.5)**2)*.85+np.exp(-dd/22)*.20)*(1 if k<LASER1 else 1-(k-LASER1)/14.); return out
 LUM=np.array([.114,.587,.299],np.float32)
 def grade(im,sat=.80):
     """one calm look for clips from different years: less saturation, soft shoulder, slightly cool shadows and warm lights"""
@@ -164,7 +175,9 @@ def redline(im,x,g=1.,tilt=0.):
     d=np.abs(xx-x-tilt*(yy-H/2))[...,None]; im+=np.array([60,70,255],np.float32)*(np.exp(-(d/1.7)**2)*1.25*g)+np.array([22,30,235],np.float32)*(np.exp(-d/9)*.55*g+np.exp(-d/60)*.20*g); return im
 def reveal(im,clip,i,n):
     """frame i of n: the red line opens the real place, filmed from the same camera position, and closes it again"""
-    j=max(0,n-1-i) if clip=='R_totem' else min(1.,i/(n-1))*(CLIPLEN[clip]-1); ph=grade(real(clip,j)); L,R=wipe(i,n); L*=W; R*=W; L,R=(W-R,W-L) if clip=='R_teach' else (L,R); m=(np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1))[...,None]; im=im*(1-m)+ph*m
+    j=min(1.,i/(n-1)); j=(1-j if clip=='R_totem' else j)*(CLIPLEN[clip]-1); ph=grade(real(clip,j))
+    if clip=='R_totem': y_=(ph@LUM)[...,None]/255; ph=ph*(1-.20*np.clip((y_-.45)/.5,0,1))   # sunlit stone, brought down to the studio's
+    L,R=wipe(i,n); L*=W; R*=W; L,R=(W-R,W-L) if clip=='R_teach' else (L,R); m=(np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1))[...,None]; im=im*(1-m)+ph*m
     for e in (L,R):
         if 0<e<W: im=redline(im,e,1. if i<IN+HOLD else 1.25)
     return im
@@ -184,16 +197,21 @@ def frame(f):
     elif shot=='L' and k<LASER1+14: im=engrave(k)
     else:
         im=load(shot,min(k,LAST(shot))).astype(np.float32)
-        if k>LAST(shot): z=1+.03*((k-LAST(shot))/180)**1.6; im=cv2.warpAffine(im,np.float32([[z,0,PX*(1-z)/2],[0,z,PY*(1-z)/2]]),(PX,PY),flags=cv2.INTER_CUBIC)   # behind the thanks the picture only creeps on
+        if shot=='J' and k>LAST(shot): z=1+.03*((k-LAST(shot))/180)**1.6; im=cv2.warpAffine(im,np.float32([[z,0,PX*(1-z)/2],[0,z,PY*(1-z)/2]]),(PX,PY),flags=cv2.INTER_CUBIC)   # behind the thanks the picture only creeps on
     # overlaps: the outgoing shot keeps running underneath
-    if shot=='M1' and k>=120-FLY: im=dive(im,fly_out,k-120)   # one flight through both aerials: it gathers speed in the first and slows down in the second
-    if shot=='M6' and k<FLY: q=eio((k+1)/9,1.5); im=dive(im,fly_in,k); im=im if q>=1 else dive(sunset(120+k),fly_out,k)*(1-q)+im*q
-    for s_,p_,n_,e_ in (('E','B',12,1.6),('G','E',12,1.6),('P','L',14,1.5),('J','K',11,1.5)):
-        if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(LAST(p_),{'B':RENDER['B'],'E':239,'L':390,'K':KJ}[p_]+k)).astype(np.float32)*(1-q)+im*q
+    if shot=='M1': im=dive(im,z1,c1,k-120)
+    if shot=='M6' and k<MOVE:
+        im=dive(im*(1+(WARM-1)*(1-eio(k/MOVE,1.3))),z6,c6,k); q=eio((k+1)/11,1.4)   # the evening light lingers for a moment
+        if q<1: im=dive(sunset(120+k),z1,c1,k)*(1-q)+im*q
+    if 150<f<442: z=push(f); im=cv2.warpAffine(im.astype(np.float32),np.float32([[z,0,PX*.5*(1-z)],[0,z,PY*.40*(1-z)]]),(PX,PY),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
+    for s_,p_,n_,e_ in (('E','B',12,1.6),('G','E',12,1.6),('J','K',11,1.5)):
+        if shot==s_ and k<n_: q=eio((k+1)/(n_+1),e_); im=load(p_,min(LAST(p_),{'B':RENDER['B'],'E':239,'K':KJ}[p_]+k)).astype(np.float32)*(1-q)+im*q
+    if shot=='L' and k>=WAVE[0]:   # the room behind the engraving changes: light spreads softly from the column, and what it leaves is the board
+        new=load('P',k-(AT['P']-AT['L'])).astype(np.float32); r_=-.62+2.75*eio((k-WAVE[0]+1)/(WAVE[1]-WAVE[0]+1),1.25); q=np.hypot(xx-W*.47,(yy-H*.62)*.92)/(W/2); m=np.clip((r_-q)/.62+.5,0,1)[...,None]; m=m*m*(3-2*m); im=im*(1-m)+new*m
     if shot=='S' and k<20:   # colour runs into the drawing from the middle of the library outwards
         old=load('P',min(LAST('P'),330+k)).astype(np.float32); r_=-.5+2.3*eio((k+1)/21,1.2); q=np.hypot(xx-W/2,(yy-H*.52)*1.25)/(W/2); m=np.clip((r_-q)/.5+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m
     if shot=='K' and k<36:   # gold spreads over the print from the middle of the crest
-        old=load('S',min(LAST('S'),480+k)).astype(np.float32); R=-.35+2.2*eio((k+1)/37,1.15); q=np.hypot(xx-W/2,(yy-H/2)*1.1)/(W/2); m=np.clip((R-q)/.60+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m; im+=np.array([70,170,255],np.float32)*(np.exp(-((q-R)/.13)**2)*.24*min(1,(36-k)/10))[...,None]
+        old=load('S',min(LAST('S'),S_LEN+k)).astype(np.float32); R=-.35+2.2*eio((k+1)/37,1.15); q=np.hypot(xx-W/2,(yy-H/2)*1.1)/(W/2); m=np.clip((R-q)/.60+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m; im+=np.array([70,170,255],np.float32)*(np.exp(-((q-R)/.13)**2)*.24*min(1,(36-k)/10))[...,None]
     im=im*VIG
     if f>=TITLE or any(a<=f<b for _,a,b,*_r in NAMES): im=overlay(np.clip(im,0,TOP),f)
     if f<14: im*=(f/14)**1.3

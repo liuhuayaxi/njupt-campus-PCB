@@ -110,10 +110,12 @@ def camera():
     c=bpy.data.cameras.new('cam'); o=bpy.data.objects.new('cam',c); bpy.context.collection.objects.link(o); bpy.context.scene.camera=o
     o.rotation_mode='QUATERNION'; c.sensor_width=36; c.clip_start=.01; c.clip_end=500; return o
 _lastq={}
+CAMQ={}   # frame -> attitude of the camera, for letters that keep facing it
 def cam_key(o,f,pos,tgt,lens=50,fstop=None,focus=None,up=(0,0,1),roll=0):
     pos,tgt=Vector(pos),Vector(tgt); d=(tgt-pos).normalized(); u=Vector(up); r=d.cross(u).normalized(); u=r.cross(d)
     m=Matrix((r,u,-d)).transposed(); q=m.to_quaternion() @ Matrix.Rotation(math.radians(roll),3,'Z').to_quaternion()
     if o.name in _lastq and _lastq[o.name].dot(q)<0: q=-q
+    CAMQ[f]=q.copy()
     _lastq[o.name]=q.copy()
     o.location=pos; o.rotation_quaternion=q; o.data.lens=lens
     o.keyframe_insert('location',frame=f); o.keyframe_insert('rotation_quaternion',frame=f); o.data.keyframe_insert('lens',frame=f)
