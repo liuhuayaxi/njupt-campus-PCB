@@ -139,8 +139,8 @@ def shotP(n=240):
     """the three stands side by side, one full turn together"""
     c=desk(); S=[stand(['倒 U 形外框.001','薄底座.001'],'PCB · 展示参考.001','zhanyou-totem',False,True,(-12.2,0,0)),stand(*FLOAT_L,'xianlin-sanhao-pavilion',False,False,(0,0,0)),stand(['左脚.002','右脚.002'],'PCB · 展示参考.008','xianlin-library',False,False,(12.4,0,0))]
     for f in range(n):
-        for i,(r,*_) in enumerate(S): a=ease((f-26-5*i)/156,1.9); key(r,'rotation_euler',(0,0,math.radians(-24+16*eout(f/40)+360*a+7*max(0,(f-190)/50))),f+1)
-        t=eout(f/(n-1),1.5); cam_key(c,f+1,lerp((-3.,-62,12.),(.2,-57,10.6),t),(.2,0,4.7),55)
+        for i,(r,*_) in enumerate(S): a=ease((f-14-4*i)/205,1.35); key(r,'rotation_euler',(0,0,math.radians(-24+16*eout(f/40)+360*a)),f+1)
+        t=eout(f/(n-1),1.5); cam_key(c,f+1,lerp((-2.5,-54,10.8),(.2,-50,9.8),t),(.2,0,4.7),55)
     return n
 # ---- sticker sheet
 HOOK=None
@@ -257,7 +257,7 @@ def shotL(n=180):
     global HOOK
     glass_ok(); c=camera(); world((.42,.50,.60),.35,(.9,.95,1)); bowl(col=(.10,.13,.17)); area('key',(-14,-10,16),(0,0,5),6,900,(.9,.95,1)); area('rim',(12,12,10),(0,0,5),5,1500,(.75,.87,1)); area('edge',(11,-12,6),(0,0,5),1.4,320,(1,.97,.93),12).visible_glossy=False; area('back',(-6,14,9),(0,0,5),2.,700,(.8,.9,1),10).visible_glossy=False
     for q in bpy.data.objects:
-        if q.type=='LIGHT': q.visible_transmission=False
+        if q.type=='LIGHT': q.visible_transmission=False; q.visible_glossy=False   # no lamp shapes mirrored inside the cube
     cube,cl,P=crystal(); M=len(P); beam=emis('beam',(.05,1.,.22,1),7.); beam.cycles.emission_sampling='NONE'; me=bpy.data.meshes.new('beams'); bo=bpy.data.objects.new('beams',me); bpy.context.collection.objects.link(bo); me.materials.append(beam)
     gl=bpy.data.lights.new('gl','POINT'); gl.color=(.1,1,.3); gl.shadow_soft_size=.3; go=bpy.data.objects.new('gl',gl); bpy.context.collection.objects.link(go); go.visible_glossy=False; go.visible_transmission=False
     def H_(f):

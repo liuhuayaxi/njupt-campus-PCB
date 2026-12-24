@@ -37,7 +37,7 @@ def captions(c,f):
         c.drawRect(skia.Rect.MakeXYWH(X+3,676,wd*e,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED)))
         if e<1: c.drawCircle(X+3+wd*e,680.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
 def overlay(img,f):
-    rgba=np.dstack([img[:,:,::-1],np.full(img.shape[:2],255,np.uint8)]).copy(); s=skia.Surface(rgba); captions(s.getCanvas(),f); s.flushAndSubmit(); return rgba[:,:,2::-1].copy()
+    rgba=np.dstack([img[:,:,::-1],np.full(img.shape[:2],255,np.uint8)]).copy(); s=skia.Surface(rgba,colorType=skia.kRGBA_8888_ColorType); captions(s.getCanvas(),f); s.flushAndSubmit(); return rgba[:,:,2::-1].copy()
 def load(shot,k):
     foot=shot[0]=='M'; d=os.path.join(BUILD,'foot',shot) if foot else os.path.join(FR,shot); p=f'{d}/{k+1:04d}.jpg' if foot else f'{d}/{k:04d}.png'
     if not os.path.exists(p):
@@ -52,7 +52,7 @@ def gerber_mask(layer,ppm=40):
     out=os.path.join(BUILD,f'gm_{layer}.png')
     if os.path.exists(out): return cv2.imread(out,0)
     import zipfile,re
-    t=zipfile.ZipFile(os.path.join(HERE,'..','pcb','gerber','zhanyou-totem-gerber.zip')).read('PCB-'+layer).decode(); w,h=round(BW*10*ppm),round(BH*10*ppm); a=np.zeros((h,w,4),np.uint8); s=skia.Surface(a); c=s.getCanvas(); c.clear(skia.ColorBLACK); c.scale(ppm/1e5,-ppm/1e5); c.translate(0,-BH*1e6); q=skia.Paint(AntiAlias=True); dark=True; p=None
+    t=zipfile.ZipFile(os.path.join(HERE,'..','pcb','gerber','zhanyou-totem-gerber.zip')).read('PCB-'+layer).decode(); w,h=round(BW*10*ppm),round(BH*10*ppm); a=np.zeros((h,w,4),np.uint8); s=skia.Surface(a,colorType=skia.kRGBA_8888_ColorType); c=s.getCanvas(); c.clear(skia.ColorBLACK); c.scale(ppm/1e5,-ppm/1e5); c.translate(0,-BH*1e6); q=skia.Paint(AntiAlias=True); dark=True; p=None
     for ln in t.splitlines():
         if ln.startswith('%LP'): dark=ln[3]=='D'
         elif ln=='G36*': p=skia.Path(); p.setFillType(skia.PathFillType.kEvenOdd)
