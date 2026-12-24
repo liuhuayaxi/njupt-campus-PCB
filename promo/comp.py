@@ -1,7 +1,8 @@
 # compositing: captions, 2D->3D scan wipe, light grading, encode
 # uv run --with numpy --with opencv-python-headless --with skia-python python comp.py OUT.mp4 AUDIO.wav [--still f,f,...] [--frames DIR]
 import os,sys,subprocess,glob,numpy as np,cv2,skia
-from multiprocessing import Pool
+from multiprocessing import get_context
+Pool=get_context("spawn").Pool
 from plan import *
 HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.environ.get('PROMO_BUILD',os.path.join(HERE,'build')); FRS=[os.path.join(BUILD,d) for d in os.environ.get('PROMO_FRAMES','frames').split(';')]
 W,H=1920,1080; N=TOTAL
