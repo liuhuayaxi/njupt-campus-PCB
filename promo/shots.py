@@ -399,7 +399,7 @@ def shotL(n=RENDER['L']):
         k=int(np.searchsorted(P[:,2],laser_z(f))) if f<LASER1 else M; Y=P.copy(); ta=math.radians((DOVE-360)*ease((f-SPIN[0]-10)/(SPIN[1]-SPIN[0]-20),1.5)); Y[dv,0],Y[dv,1]=P[dv,0]*math.cos(ta)-P[dv,1]*math.sin(ta),P[dv,0]*math.sin(ta)+P[dv,1]*math.cos(ta)   # the dove turns to the heading it has on the print
         Y[k:]=(0,0,-60); cl.data.attributes['position'].data.foreach_set('vector',Y.ravel()); cl.data.update_tag(); me.clear_geometry(); on=LASER0<=f<LASER1; gl.energy=9. if on else 0.
         if on:
-            rg=np.random.default_rng(f); ii=np.clip(k-rg.integers(0,2600,7),0,M-1); V=[];Fc=[]
+            rg=np.random.default_rng(int(round(f*2))); ii=np.clip(k-rg.integers(0,2600,7),0,M-1); V=[];Fc=[]
             for q in P[ii]: a=np.array([q[0]*.25,q[1]*.25,26.]); b=len(V); V+=[tuple(a+(d*.05,0,0)) for d in(-1,1)]+[tuple(q+(d*.011,0,0)) for d in(1,-1)]; Fc.append((b,b+1,b+2,b+3))
             me.from_pydata(V,[],Fc); go.location=(X+P[ii[0]][0],P[ii[0]][1],P[ii[0]][2]+.2)
         me.update()
@@ -486,9 +486,13 @@ if __name__=='__main__':
     if '--scale' in opt: s.render.resolution_percentage=int(opt['--scale'])
     if '--spp' in opt: s.cycles.samples=int(opt['--spp'])
     n=globals()['shot'+name](); linear(); out=BUILD+opt.get('--out','frames')+'/'+name+'/'; os.makedirs(out,exist_ok=True)
-    fr=[int(x) for x in opt['--frames'].split(',')] if '--frames' in opt else list(range(0,n,int(opt.get('--step',1)))); t0=time.time()
+    sub=int(opt.get('--sub',1)); s.render.motion_blur_shutter=.45 if sub==1 else .30   # --sub 2: 60 pictures a second; frame numbers then count half frames of the 30 fps timeline
+    exr='--exr' in opt; ext='exr' if exr else 'png'   # --exr 1: scene-linear half floats for the HDR master
+    if exr: im_=s.render.image_settings; im_.file_format='OPEN_EXR'; im_.color_depth='16'; im_.exr_codec='DWAA'
+    if '--size' in opt: s.render.resolution_x,s.render.resolution_y=(int(q) for q in opt['--size'].split('x'))
+    fr=[int(x) for x in opt['--frames'].split(',')] if '--frames' in opt else list(range(0,n*sub,int(opt.get('--step',1)))); t0=time.time()
     for f in fr:
-        p=f'{out}{f:04d}.png'
+        p=f'{out}{f:04d}.{ext}'
         if '--force' not in a and os.path.exists(p): continue
-        s.frame_set(f+1); HOOK and HOOK(f); s.render.filepath=p; bpy.ops.render.render(write_still=True)
+        g=f/sub; s.frame_set(int(g)+1,subframe=g-int(g)); HOOK and HOOK(g if g%1 else int(g)); s.render.filepath=p; bpy.ops.render.render(write_still=True)
     print(f'DONE {name} {len(fr)} frames {time.time()-t0:.1f}s',flush=True)
