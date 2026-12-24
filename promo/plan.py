@@ -51,7 +51,7 @@ LIBW=1.04          # board -> sticker: width of the frame in widths of the libra
 def drawback(t):   # crystal -> board, t = frame of shot P (negative: still in the crystal shot). How much wider the view has become
     return math.exp(.05*(max(0,t+44)/44)**2)
 def libcam(t):     # board -> sticker, t = frame of shot S (negative: still among the stands). Distance, sideways, up, in widths of the library: the last of the push, then back over the sheet
-    d=LIBW*50/36; e=ease((t-9)/61,1.7); return d*(1+.00018*max(0,9-t)**2)*(58/6.85/d)**e,-5.13/6.85*e,-5.165/6.85*e,e
+    d=LIBW*50/36; e=ease((t-9)/63,2.1); return d*(1+.00018*max(0,9-t)**2)*(58/6.85/d)**e,-5.13/6.85*e,-5.165/6.85*e,e
 # ---- names: one line each, nothing else. text, film frame in, out, left edge and baseline (1920 x 1080), dark ink on a light ground?
 NAMES=[('PCB 电路板',B0+1194,AT['E']+12,104,930,True),('3D 立体图腾柱',AT['G']+88,AT['G']+216,1232,930,False),('激光内雕水晶',AT['L']+158,AT['L']+270,104,930,False),
        ('3D 打印展示架',AT['P']+140,AT['P']+244,104,930,True),('校园贴纸',AT['S']+56,AT['S']+126,104,930,True),('纪念金币',AT['K']+146,AT['J']+46,104,930,False)]

@@ -61,14 +61,15 @@ def shotB(n=B_LEN):
             if j==0: return (q[c_]-q[c_])
             return (W[j+1][c_]-W[j-1][c_])/(W[j+1][0]-W[j-1][0])*(1. if j<len(W)-1 else 0) if j<len(W)-1 else q[c_]-q[c_]
         o=[]
-        for c_ in(1,2,3,4,5): m0,m1=tan(i,c_)*h,tan(i+1,c_)*h; o.append(a[c_]*(2*s**3-3*s*s+1)+m0*(s**3-2*s*s+s)+b[c_]*(3*s*s-2*s**3)+m1*(s**3-s*s))
+        for c_ in(1,2,3,4,5): m0,m1=tan(i,c_)*h,tan(i+1,c_)*h; z_=a[c_]*0; A0,A1=6*(b[c_]-a[c_])-4*m0-2*m1,-6*(b[c_]-a[c_])+2*m0+4*m1; o.append(quint(a[c_],m0,z_ if a[6]==2 else A0,b[c_],m1,z_ if b[6]==1 else A1,s))   # gently out of a stop and into the next
         return o
-    E0=LIFTOFF; e0=hermite(E0); T1=Vector((0,0,.0)); P1=Vector((0,-.02,DP)); v0=e0[0]-e0[1]; v1=P1-T1
+    E0=LIFTOFF; e0=hermite(E0); e1=hermite(E0-1); T1=Vector((0,0,.0)); P1=Vector((0,-.02,DP)); v1=P1-T1
     for f in range(n):
         if f<LOCK: pos,d,L=pose_cam((180-LOCK+f)/180); cam_key(c,f+1,pos,pos+d*2.2,L,9.,2.2)
         elif f<=E0: pos,tg,fp,fs,fd=hermite(f); cam_key(c,f+1,pos,tg,fp*36/1920,fs,fd)
         else:
-            q=ease((f-E0)/150,1.7); ln=v0.length*(v1.length/v0.length)**q; dr=v0.normalized().lerp(v1.normalized(),q).normalized(); tg=e0[1].lerp(T1,q); cam_key(c,f+1,tg+dr*ln,tg,lerp(1450*36/1920,50,q),lerp(7.,14.,q),ln,up=Vector((0,0,1)).lerp(Vector((0,1,0)),ease(q*1.25,1.5)))
+            q=ease((f-E0)/150,2.2); gl=30*(1-math.exp(-(f-E0)/30)); g0,g1=e0[0]+(e0[0]-e1[0])*gl,e0[1]+(e0[1]-e1[1])*gl; v0=g0-g1; ln=v0.length*(v1.length/v0.length)**q;   # the drift it arrives with dies away while the climb gathers speed
+            dr=v0.normalized().lerp(v1.normalized(),q).normalized(); tg=g1.lerp(T1,q); cam_key(c,f+1,tg+dr*ln,tg,lerp(1450*36/1920,50,q),lerp(7.,14.,q),ln,up=Vector((0,0,1)).lerp(Vector((0,1,0)),ease(q*1.25,1.5)))
         P.key(f+1,U(f),(.4+.6*ease((f-LOCK)/16))*ease((f-LOCK)/8)*(1-ease((f-DAWN[0]-8)/44)) if f>=LOCK else 0.)
     # night to day
     D0,D1=DAWN
@@ -151,13 +152,17 @@ def decal(objs,img,p0,R,up,look,lens):
     return lv
 def vkey(socks,v,f):
     for s in socks: s.default_value=v; s.keyframe_insert('default_value',frame=f)
+def quint(p0,m0,a0,p1,m1,a1,s): return p0*(1-10*s**3+15*s**4-6*s**5)+m0*(s-6*s**3+8*s**4-3*s**5)+a0*(s**2-3*s**3+3*s**4-s**5)/2+p1*(10*s**3-15*s**4+6*s**5)+m1*(-4*s**3+7*s**4-3*s**5)+a1*(s**3-2*s**4+s**5)/2
 def hermite(K,f):
-    """K: (frame, values, tangent or None) -> values at f; tangents default to Catmull-Rom"""
-    i=max(j for j,q in enumerate(K[:-1]) if q[0]<=f); a,b=K[i],K[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
+    """smooth path through keys (frame, values, velocity or None): position, speed and acceleration all run on without a break. A key with a given velocity is passed with no acceleration"""
+    i=max(j for j,q in enumerate(K[:-1]) if q[0]<=f); a,b=K[i],K[i+1]; h=b[0]-a[0]; s=(f-a[0])/h; m=len(a[1]); X=lambda j:K[j][1]; H=lambda j:K[j+1][0]-K[j][0]
     def tan(j):
         if K[j][2] is not None: return K[j][2]
-        return [(y-x)/(K[j+1][0]-K[j-1][0]) for x,y in zip(K[j-1][1],K[j+1][1])]
-    return [A*(2*s**3-3*s*s+1)+m*h*(s**3-2*s*s+s)+B_*(3*s*s-2*s**3)+q*h*(s**3-s*s) for A,B_,m,q in zip(a[1],b[1],tan(i),tan(i+1))]
+        u,w=H(j-1),H(j); return [((X(j)[c]-X(j-1)[c])/u*w+(X(j+1)[c]-X(j)[c])/w*u)/(u+w) for c in range(m)]
+    def acc(j):   # mean of what the two neighbouring cubics would ask for
+        if K[j][2] is not None: return [0.]*m
+        u,w=H(j-1),H(j); A,B,C=tan(j-1),tan(j),tan(j+1); return [.5*((-6*(X(j)[c]-X(j-1)[c])/u+2*A[c]+4*B[c])/u+(6*(X(j+1)[c]-X(j)[c])/w-4*B[c]-2*C[c])/w) for c in range(m)]
+    t0,t1,a0,a1=tan(i),tan(i+1),acc(i),acc(i+1); return [quint(a[1][c],t0[c]*h,a0[c]*h*h,b[1][c],t1[c]*h,a1[c]*h*h,s) for c in range(m)]
 def shotG(n=RENDER['G']):
     """what looks like the printed board is the totem itself, standing in front of the board with the picture projected on it from where the camera starts. Nothing but the
     camera moves: parallax pulls the column off the print, colour climbs it, and what stays behind on the board is its shadow, because the lamp hangs where the camera was.
@@ -302,7 +307,7 @@ def shotS(n=RENDER['S']):
                 xy,tw,zz=home(q,f)
                 if xy>0: p=Vector((lerp(p.x,C.x,xy),lerp(p.y,C.y,xy),lerp(p.z,C.z,zz)+1.4*math.sin(math.pi*xy)*(1-zz))); qt=qt.slerp(Quaternion() if qt.w>=0 else -Quaternion(),tw)
             key(o,'location',p,f+1); key(o,'rotation_quaternion',qt,f+1)
-        C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-46)/62,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.9*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-math.exp(-max(0,f-BURST)/6.5)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-172)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
+        C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-46)/62,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.5*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-(1+max(0,f-BURST)/3.4)*math.exp(-max(0,f-BURST)/3.4)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-172)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
         if f<PEEL0+6:   # out of the library: the sticker sits where the drawing on the card was, the camera draws back over the sheet and on to the crest
             dd,sx,sz,e=libcam(f); D=dd*6.85; tg_=Vector((4.53+sx*6.85,0,5.565+sz*6.85)); pos=(tg_+Vector((0,-D-.2*(1-e),0))).lerp(cl,z1); tg=tg_.lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1)
         if f>352:   # the push in: starts while they are still flying home, ends on the framing the medal opens with
@@ -429,7 +434,7 @@ def shotP(n=RENDER['P']):
     r3,_,b3,c3,u3,l3=S[2]; n3=Matrix.Rotation(math.radians(-l3),3,'X')@Vector((0,-1,0)); m3=Vector((12.4,0,0))+c3+u3*.64; d3=LIBW*8.11*50/36
     o_=Vector((-12.2,0,0))+AIR_; near=lambda f:[*(o_+Vector((0,-T/2-d1*drawback(f),CROP[1]))),*(o_+up*CROP[1]),math.log(45)]; vel=lambda F,x:[(b_-a_)/.5 for a_,b_ in zip(F(x-.25),F(x+.25))]; r3_=n3.cross(u3)*-1
     def lib(f): dd,sx,sz,_=libcam(f-330); q_=m3+r3_*(sx*8.11)+u3*(sz*8.11); return [*(q_+n3*(dd*8.11+T/2)),*q_,math.log(50)]
-    K=[(14,near(14),vel(near,14)),(48,[-12.,-23.,13.2,-11.8,0.,12.2,math.log(45)],None),(82,[-10.,-41.,12.4,-8.4,0.,9.0,math.log(47)],None),(132,[-2.6,-57.,11.2,.2,0.,4.9,math.log(55)],None),(TOLIB[0]-8,[-.2,-54.5,10.4,.2,0.,4.8,math.log(55)],None),(TOLIB[1],lib(TOLIB[1]),vel(lib,TOLIB[1])),(n+1,lib(n),[0.]*7)]
+    K=[(14,near(14),vel(near,14)),(52,[-12.,-23.6,13.2,-11.8,0.,12.1,math.log(45)],None),(84,[-10.,-41.,12.4,-8.4,0.,9.0,math.log(47)],None),(132,[-2.6,-57.,11.2,.2,0.,4.9,math.log(55)],None),(TOLIB[0]-8,[-.2,-54.5,10.4,.2,0.,4.8,math.log(55)],None),(TOLIB[1],lib(TOLIB[1]),vel(lib,TOLIB[1])),(n+1,lib(n),[0.]*7)]
     for f in range(n):
         v=near(f) if f<14 else lib(f) if f>=TOLIB[1] else hermite(K,f); pos,tg=Vector(v[:3]),Vector(v[3:6]); u2=ease((f-TOLIB[0])/(TOLIB[1]-TOLIB[0]),1.5); cam_key(c,f+1,pos,tg,math.exp(v[6]),lerp(lerp(14.,9.,ease((f-20)/70)),16.,u2),(tg-pos).length,up=up.lerp(u3,u2)); key(cl_.data,'energy',2600*(1-ease((f-26)/60)),f+1); key(cr_.data,'energy',2600*u2,f+1)
         for i,(r_,pt,b_,ct,up_,ln) in enumerate(S):
@@ -468,13 +473,13 @@ def shotJ(n=RENDER['J']):
         P,T_,Lz,fs=medal_path(KJ+f); q=ease(f/PRE,1.6); Ln=lerp(Lz,50,q); tg=lc+fr_@T_; pos=tg+(fr_@(P-T_))*(Ln/Lz); return pos,tg,Ln,fs,q
     A,B_=close(95.),close(96.); d_=[*(B_[0]-A[0]),*(B_[1]-A[1]),math.log(B_[2]/A[2])]; lg=math.log
     way=lambda f,p_,t_,L: (f,[*p_,*t_,lg(L)],None)
-    K=[(96,[*B_[0],*B_[1],lg(B_[2])],d_),way(134,(1.5,-37.,10.5),(4.,-6.,5.4),40),way(168,(7.6,-19.,17.),(16.,12.,12.),33),way(202,(6.6,-9.,17.6),(17.5,17.,13.6),31),way(238,(1.,-8.5,18.),(1.,22.,22.5),29),way(274,(-5.4,-11.,18.),(-17.,20.,17.8),29),way(312,(-6.4,-33.,20.5),(-7.5,8.,12.),35),(372,[-3.,-128.,33.,0.,4.,17.4,lg(55)],None),(n+1,[1.5,-133.,33.,0.,4.,17.4,lg(57)],[0.]*7)]
+    K=[(96,[*B_[0],*B_[1],lg(B_[2])],d_),way(140,(1.5,-37.,10.5),(4.,-6.,5.4),40),way(172,(7.6,-19.,17.),(16.,12.,12.),33),way(204,(6.6,-9.,17.6),(17.5,17.,13.6),31),way(238,(1.,-8.5,18.),(1.,22.,22.5),29),way(274,(-5.4,-11.,18.),(-17.,20.,17.8),29),way(312,(-6.4,-33.,20.5),(-7.5,8.,12.),35),(372,[-3.,-128.,33.,0.,4.,17.4,lg(55)],None),(n+1,[1.5,-133.,33.,0.,4.,17.4,lg(57)],[0.]*7)]
     for f in range(n):
         if f<=PRE: key(m0,'rotation_quaternion',fr_@medal_rot(KJ+f),f+1)
         for g,st,ld,du in G: x=max(0.,min(1.,(f-ld+du)/du)); e=1-(1-x)**2.6; key(g,'location',st*(1-e) if f<ld else (0,0,0),f+1); [key(o,'hide_render',x<=0,f+1) for o in g.children_recursive]
         bg.default_value=lerp(.55,.27,ease((f-90)/90,1.6)); bg.keyframe_insert('default_value',frame=f+1)
         if f<96: pos,tg,Ln,fs,q=close(f); cam_key(c,f+1,pos,tg,Ln,lerp(fs,6.,q),(tg-pos).length,up=(fr_@Vector((0,0,1))).lerp(Vector((0,0,1)),q)); continue
-        v=hermite(K,f); pos,tg=Vector(v[:3]),Vector(v[3:6]); cam_key(c,f+1,pos,tg,math.exp(v[6]),lerp(6.,11.,ease((f-96)/50)) if f<320 else lerp(11.,22.,ease((f-320)/50)),(tg-pos).length,up=(fr_@Vector((0,0,1))).lerp(Vector((0,0,1)),ease((f-60)/60)))
+        v=hermite(K,f); pos,tg=Vector(v[:3]),Vector(v[3:6]); cam_key(c,f+1,pos,tg,math.exp(v[6]),lerp(6.,11.,ease((f-96)/50)) if f<320 else lerp(11.,22.,ease((f-320)/50)),(tg-pos).length,up=(fr_@Vector((0,0,1))).lerp(Vector((0,0,1)),ease(f/PRE,1.6)))
     return n
 if __name__=='__main__':
     a=sys.argv[sys.argv.index('--')+1:]; name=a[0]; opt=dict(zip(a[1::2],a[2::2])); s=reset()
