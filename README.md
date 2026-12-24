@@ -1,12 +1,23 @@
-# 南邮仙林校园浮雕与纪念 PCB
+# 南邮仙林校园浮雕、纪念 PCB 与 3D 打印展示架
 
-这里收录了南京邮电大学仙林校区战邮广场图腾柱的 3D 模型，以及四款以校园地标为主题的纪念 PCB。
+这里收录了南京邮电大学仙林校区战邮广场图腾柱的 3D 模型、四款以校园地标为主题的纪念 PCB，以及配套的三款 3D 打印极简桌面展示架。
 
-[在 Releases 下载完整工程](https://github.com/liuhuayaxi/njupt-campus-relief/releases/latest) · [查看模型渲染图](previews/totem-render.jpg) · [查看正面地图](previews/pcb-front.png)
-
-![四款 PCB 背面：战邮图腾柱、图书馆、南大门和三好亭](previews/pcb-backs.jpg)
+[在 Releases 下载完整工程](https://github.com/liuhuayaxi/njupt-campus-PCB/releases/latest) · [战邮图腾柱 3D 模型](#战邮图腾柱-3d-模型) · [纪念 PCB](#纪念-pcb) · [3D 打印极简展示架](#3d-打印极简展示架)
 
 ## 战邮图腾柱 3D 模型
+
+<table>
+  <tr>
+    <td width="46%" align="center">
+      <img src="previews/totem-render.jpg" alt="战邮广场图腾柱渲染预览" />
+      <br /><sub>东北侧与东立面渲染预览</sub>
+    </td>
+    <td width="54%" align="center">
+      <img src="previews/totem-details.jpg" alt="战邮广场图腾柱浮雕与题刻细节" />
+      <br /><sub>浮雕与题刻细节</sub>
+    </td>
+  </tr>
+</table>
 
 | 文件 | 用途 |
 | --- | --- |
@@ -15,9 +26,22 @@
 | [USDZ](models/zhanyou-totem.usdz) | 可用 macOS 或 iOS 的快速查看旋转预览。 |
 | [200 mm STL](models/zhanyou-totem-200mm.stl) | 单色打印模型。按毫米导入，总高 200 mm，约 1:50；切片时留意薄翼尖、鸟喙和悬垂处。 |
 
-[浮雕和题刻细节](previews/totem-details.jpg)。模型按公开报道的约 10 m 总高复原，从柱脚到信鸽翼尖，不包含广场圆台和校歌墙。四面纪年及图案以视觉复原为主，其中 1958、2005 两面的方位及配对尚无近照确认。
+模型按公开报道的约 10 m 总高复原，从柱脚到信鸽翼尖，不包含广场圆台和校歌墙。四面纪年及图案以视觉复原为主，其中 1958、2005 两面的方位及配对尚无近照确认。
 
 ## 纪念 PCB
+
+<table>
+  <tr>
+    <td width="36%" align="center">
+      <img src="previews/pcb-front.png" alt="仙林校区地图正面预览" />
+      <br /><sub>共用正面 · 仙林校区地图</sub>
+    </td>
+    <td width="64%" align="center">
+      <img src="previews/pcb-backs.jpg" alt="四款 PCB 背面：战邮图腾柱、图书馆、南大门和三好亭" />
+      <br /><sub>四款背面 · 战邮图腾柱、图书馆、南大门、三好亭</sub>
+    </td>
+  </tr>
+</table>
 
 | 款式 | 嘉立创EDA专业版工程 | Gerber 制板包 |
 | --- | --- | --- |
@@ -29,6 +53,42 @@
 在嘉立创EDA专业版导入对应的 `.epro2` 文件即可编辑。四款板框均约 61.09 × 88.98 mm。背面丝印已做镜像，图腾柱款竖读，其余三款横读。制板时按款式选择对应的 Gerber ZIP，逐款上传。
 
 这是装饰性裸板设计，正面的焊盘和封装用于表现校园地图。已核对底层丝印与 Gerber 图形；未实物打样。PCB 底稿署名：CY。
+
+## 3D 打印极简展示架
+
+配套三款免螺丝、可翻面展示的桌面支架（适配 61.092 × 88.981 mm、R3、1.60 mm 厚裸板，卡槽净厚 2.10 mm），完整打印参数与装配步骤见 [stands/README.md](stands/README.md)。
+
+![三款极简展示架对比：01 细边、02 悬浮、03 双轨](previews/stand-trio.jpg)
+
+<table>
+  <tr>
+    <td width="56%" align="center">
+      <img src="previews/stand-six-views.jpg" alt="三款展示架横竖六种效果" />
+      <br /><sub>三款展示架横竖六种效果</sub>
+    </td>
+    <td width="44%" align="center">
+      <img src="previews/stand-float-map.jpg" alt="悬浮款展示正面仙林校区地图" />
+      <br /><sub>02 悬浮款 · 正面地图效果</sub>
+    </td>
+  </tr>
+</table>
+
+### 打印文件与源工程
+
+- **三款单盘合打**：[00-trio-single-plate.3mf](stands/3mf/00-trio-single-plate.3mf)（含细边竖版、悬浮横版、双轨通用版共 6 件，[单盘布局参考](previews/stand-single-plate.png)；以 A1 mini / 0.4 mm / 0.20 mm 估算约 59 分钟、耗材约 30 g，无支撑）
+- **分款 3MF**（每份含完整两件，按自有耗材与机型配置切片）：
+
+| 款式 | 特点 | 竖放（地图、战邮图腾柱） | 横放（图书馆、三好亭、南大门） | 后仰角 |
+| --- | --- | --- | --- | --- |
+| 01 细边 | 三面窄框，提起细框换面 | [01-line-portrait.3mf](stands/3mf/01-line-portrait.3mf) | [01-line-landscape.3mf](stands/3mf/01-line-landscape.3mf) | 8° |
+| 02 悬浮 | 半框圆座，底部悬空约 27 mm | [02-float-portrait.3mf](stands/3mf/02-float-portrait.3mf) | [02-float-landscape.3mf](stands/3mf/02-float-landscape.3mf) | 6° |
+| 03 双轨 | 两只独立支脚，调节间距通用 | [03-pair-universal.3mf](stands/3mf/03-pair-universal.3mf) | 同左，调整两脚间距即可 | 13° |
+
+- **单件 STL**：[`stands/stl/`](stands/stl/)（按 `01-line`、`02-float`、`03-pair` 分类，单位 mm）
+- **交互预览 USDZ**：[`stands/usdz/`](stands/usdz/)（含三款合影 [`00-trio.usdz`](stands/usdz/00-trio.usdz) 及 6 个独立装配模型，macOS 访达按空格即可旋转预览）
+- **源工程与参数脚本**：[minimal-stands.blend](stands/minimal-stands.blend)（Blender 5.2）、[stand.py](stands/stand.py)（依赖 `numpy` 与 `manifold3d 4.x`，可调整板厚与 `PCB_SLOT` 重建 STL）
+
+> 提示：所有 3MF 均已通过 Bambu Studio 2.9 无支撑试切片与闭合/装配检查，但尚未实机打样；首次打印建议先打一只双轨支脚测试板厚松紧。
 
 ## 参考资料
 
