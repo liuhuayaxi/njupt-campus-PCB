@@ -86,7 +86,7 @@ def load(shot,k):
         d=os.path.join(BUILD,'foot',shot); p=f'{d}/{k+1:04d}.jpg'
     else:
         L=listing(shot); k=int(round((k+LEAD.get(shot,0))*SUB))
-        if k not in L and (not L or '--strict' in sys.argv): raise SystemExit(f'missing {shot} {k}')
+        if k not in L and (not L or '--strict' in sys.argv): raise FileNotFoundError(f'missing {shot} {k}')   # an ordinary error, so that a worker hands it on instead of dying
         p=L[k] if k in L else L[min(L,key=lambda q:abs(q-k))]
     if p.endswith('.exr'):
         import OpenEXR; ch=OpenEXR.File(p).channels(); im=neutral(ch[next(iter(ch))].pixels[:,:,2::-1].astype(np.float32))
@@ -244,8 +244,9 @@ if __name__=='__main__':
         sys.exit()
     if '--light' in sys.argv:   # python comp.py --uhd --hdr --light 60 : sample every 60th picture
         GM(); st=int(sys.argv[sys.argv.index('--light')+1])
-        with Pool(int(os.environ.get('COMP_WORKERS',6))) as pool: r=pool.map(light,range(0,N*SUB,st),chunksize=1)
+        with Pool(int(os.environ.get('COMP_WORKERS',6))) as pool: r=pool.map(light,range(0,int(sys.argv[sys.argv.index('--until')+1]) if '--until' in sys.argv else N*SUB,st),chunksize=1)
         a=np.array(r); k=int(a[:,1].argmax()); print('MAXCLL=%d,%d'%(min(PEAK_NITS,a[:,0].max()*1.02),a[k,1]*1.05),'brightest picture',int(a[:,0].argmax())*st,'highest average',k*st); sys.exit()
+    MUTE='--mute' in sys.argv   # picture only: pieces made on several machines (--range) are joined without encoding again, the sound is added to the whole
     out,wav=sys.argv[1:3]; RG=[int(x) for x in sys.argv[sys.argv.index('--range')+1].split(',')] if '--range' in sys.argv else [0,N*SUB,1]; ids=list(range(*RG))
     size=sys.argv[sys.argv.index('--size')+1] if '--size' in sys.argv else f'{PX}:{PY}'; fps=30*SUB; r_=f'{fps/RG[2]:g}'
     if HDR: vf=f'scale={size}:out_color_matrix=bt2020nc:out_range=tv,format=yuv420p10le'; col=['bt2020nc','bt2020','smpte2084']
@@ -254,7 +255,7 @@ if __name__=='__main__':
         x=f'keyint={2*fps}:min-keyint={fps}:open-gop=0:repeat-headers=1:aud=1:colorprim={col[1]}:transfer={col[2]}:colormatrix={col[0]}:range=limited'+(f':hdr10=1:hdr10-opt=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L({int(PEAK_NITS*10000)},50):max-cll={os.environ.get('MAXCLL','1000,300')}' if HDR else '')
         v=['-c:v','libx265','-preset',os.environ.get('X265','medium'),'-crf','14','-maxrate','60M','-bufsize','90M','-profile:v','main10','-tag:v','hvc1','-x265-params',x]
     else: v=['-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high']
-    p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','rgb48le' if HDR else 'bgr24','-s',f'{PX}x{PY}','-r',r_,'-i','-','-ss',f'{RG[0]/fps:.4f}','-i',wav,'-vf',vf,*v,'-colorspace',col[0],'-color_primaries',col[1],'-color_trc',col[2],'-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
+    p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','rgb48le' if HDR else 'bgr24','-s',f'{PX}x{PY}','-r',r_,'-i','-',*([] if MUTE else ['-ss',f'{RG[0]/fps:.4f}','-i',wav]),'-vf',vf,*v,'-colorspace',col[0],'-color_primaries',col[1],'-color_trc',col[2],*([] if MUTE else ['-c:a','aac','-b:a','320k','-ar','48000','-shortest']),'-movflags','+faststart',out],stdin=subprocess.PIPE)
     GM()
     with Pool(int(os.environ.get('COMP_WORKERS',max(2,os.cpu_count()-2)))) as pool:
         q=deque(); it=iter(ids); i=0; room=4*pool._processes   # never more finished pictures waiting than the encoder can take: a 4K one is 50 MB
