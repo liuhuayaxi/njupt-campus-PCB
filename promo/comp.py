@@ -231,6 +231,9 @@ def pq(im):
     """code values (BGR, sRGB curve carried on above 255) -> BT.2020 PQ, 16 bit RGB, paper white at 203 nits"""
     l=dec(np.clip(im[:,:,::-1],0,TOP)/255).astype(np.float32)@M2020.T; y=np.clip(l*WHITE_NITS/10000,0,1)**.1593017578125; return (((.8359375+18.8515625*y)/(1+18.6875*y))**78.84375*65535+.5).astype(np.uint16)
 def still(f): cv2.setNumThreads(1); cv2.imwrite(os.path.join(BUILD,f'still_{f:04d}.png'),frame(f)); print('still',f,flush=True)
+def light(i):
+    """brightest subpixel and frame average of the brightest subpixels, in nits: what the HDR10 header wants to know"""
+    cv2.setNumThreads(1); x=frame(i/SUB if i%SUB else i//SUB)[::4,::4].astype(np.float32)/65535; y=np.maximum(x,0)**(1/78.84375); n=10000*(np.maximum(y-.8359375,0)/(18.8515625-18.6875*y))**(1/.1593017578125); m=n.max(2); return float(m.max()),float(m.mean())
 def job(i): cv2.setNumThreads(1); return frame(i/SUB if i%SUB else i//SUB).tobytes()   # i counts pictures: 30 or 60 a second
 if __name__=='__main__':
     if '--still' in sys.argv:
@@ -238,12 +241,16 @@ if __name__=='__main__':
         if a=='1fps' or len(fs)>8: GM()
         with Pool(min(6,max(1,os.cpu_count()-2))) as pool: pool.map(still,fs,chunksize=1)
         sys.exit()
+    if '--light' in sys.argv:   # python comp.py --uhd --hdr --light 60 : sample every 60th picture
+        GM(); st=int(sys.argv[sys.argv.index('--light')+1])
+        with Pool(int(os.environ.get('COMP_WORKERS',6))) as pool: r=pool.map(light,range(0,N*SUB,st),chunksize=1)
+        a=np.array(r); k=int(a[:,1].argmax()); print('MAXCLL=%d,%d'%(min(PEAK_NITS,a[:,0].max()*1.02),a[k,1]*1.05),'brightest picture',int(a[:,0].argmax())*st,'highest average',k*st); sys.exit()
     out,wav=sys.argv[1:3]; RG=[int(x) for x in sys.argv[sys.argv.index('--range')+1].split(',')] if '--range' in sys.argv else [0,N*SUB,1]; ids=list(range(*RG))
     size=sys.argv[sys.argv.index('--size')+1] if '--size' in sys.argv else f'{PX}:{PY}'; fps=30*SUB; r_=f'{fps/RG[2]:g}'
     if HDR: vf=f'scale={size}:out_color_matrix=bt2020nc:out_range=tv,format=yuv420p10le'; col=['bt2020nc','bt2020','smpte2084']
     else: vf=f'scale={size}:out_color_matrix=bt709:out_range=tv,format='+('yuv420p10le' if UHD else 'yuv420p'); col=['bt709']*3
     if UHD:   # HEVC for streaming: 10 bit, closed two-second groups, capped rate, index at the front, hvc1 so that Apple devices play it
-        x=f'keyint={2*fps}:min-keyint={fps}:open-gop=0:repeat-headers=1:aud=1:colorprim={col[1]}:transfer={col[2]}:colormatrix={col[0]}:range=limited'+(f':hdr10=1:hdr10-opt=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L({int(PEAK_NITS*10000)},50):max-cll={int(PEAK_NITS)},300' if HDR else '')
+        x=f'keyint={2*fps}:min-keyint={fps}:open-gop=0:repeat-headers=1:aud=1:colorprim={col[1]}:transfer={col[2]}:colormatrix={col[0]}:range=limited'+(f':hdr10=1:hdr10-opt=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L({int(PEAK_NITS*10000)},50):max-cll={os.environ.get('MAXCLL','1000,300')}' if HDR else '')
         v=['-c:v','libx265','-preset',os.environ.get('X265','medium'),'-crf','17','-maxrate','60M','-bufsize','90M','-profile:v','main10','-tag:v','hvc1','-x265-params',x]
     else: v=['-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high']
     p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','rgb48le' if HDR else 'bgr24','-s',f'{PX}x{PY}','-r',r_,'-i','-','-ss',f'{RG[0]/fps:.4f}','-i',wav,'-vf',vf,*v,'-colorspace',col[0],'-color_primaries',col[1],'-color_trc',col[2],'-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
