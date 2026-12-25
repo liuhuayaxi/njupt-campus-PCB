@@ -127,7 +127,7 @@ def shotE(n=240):
         q=orient(spin+(3.2*(1-settle) if g>=sp else 3.2*k),roll); key(r,'rotation_quaternion',q,f+1)
         for j,o in enumerate(inks): key(o,'hide_render',j!=(i if k>.5 or i==0 else i-1),f+1)
         d=lerp(DP,DL,k) if i==0 else DL if i<3 else lerp(DL,DP,k)
-        sd=asideE(f); cam_key(c,f+1,(0,-d*(1+.15*sd),0),(0,0,0),50); key(c.data,'shift_x',-.118*sd,f+1); key(st,'location',(9-14*(.5-.5*math.cos(math.pi*f/60)),-9,9),f+1)
+        cam_key(c,f+1,(0,-d,0),(0,0,0),50); key(st,'location',(9-14*(.5-.5*math.cos(math.pi*f/60)),-9,9),f+1)
     return n
 def pxmatch():
     # screen: board portrait, camera d=28.76, lens 50 -> px per unit
@@ -507,8 +507,9 @@ if __name__=='__main__':
     exr='--exr' in opt; ext='exr' if exr else 'png'   # --exr 1: scene-linear half floats for the HDR master
     if exr: im_=s.render.image_settings; im_.file_format='OPEN_EXR'; im_.color_depth='16'; im_.exr_codec='DWAA'
     fr=[int(x) for x in opt['--frames'].split(',')] if '--frames' in opt else list(range(0,n*sub,int(opt.get('--step',1)))); t0=time.time()
+    done=lambda:set(open(opt['--elsewhere'],encoding='ascii',errors='ignore').read().split()) if '--elsewhere' in opt and os.path.exists(opt['--elsewhere']) else ()   # list of SHOT/NUMBER another machine has rendered already; it may grow while we work
     for f in fr:
         p=f'{out}{f:04d}.{ext}'
-        if '--force' not in a and os.path.exists(p): continue
-        g=f/sub; s.frame_set(int(g)+1-LEAD.get(name,0),subframe=g-int(g)); HOOK and HOOK(g if g%1 else int(g)); s.render.filepath=p; bpy.ops.render.render(write_still=True)
+        if '--force' not in a and (os.path.exists(p) or f'{name}/{f:04d}' in done()): continue
+        g=f/sub; s.frame_set(int(g)+1-LEAD.get(name,0),subframe=g-int(g)); HOOK and HOOK(g if g%1 else int(g)); s.render.filepath=p+'.part.'+ext; bpy.ops.render.render(write_still=True); os.replace(p+'.part.'+ext,p)   # a frame is there only once it is whole
     print(f'DONE {name} {len(fr)} frames {time.time()-t0:.1f}s',flush=True)

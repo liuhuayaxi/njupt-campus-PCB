@@ -78,7 +78,7 @@ def overlay(img,f):
     q=np.zeros((PY,PX,4),np.uint8); s=skia.Surface(q,colorType=skia.kRGBA_8888_ColorType,alphaType=skia.kPremul_AlphaType); c=s.getCanvas(); c.scale(U,U); captions(c,f); s.flushAndSubmit(); q=q.astype(np.float32); return img*(1-q[:,:,3:]/255)+q[:,:,2::-1]
 _ls={}
 def listing(shot):
-    if shot not in _ls: _ls[shot]={int(os.path.basename(x)[:4]):x for q in FRS[::-1] for x in glob.glob(os.path.join(q,shot,'*.*'))}   # the first folder in PROMO_FRAMES wins
+    if shot not in _ls: _ls[shot]={int(os.path.basename(x)[:4]):x for q in FRS[::-1] for x in glob.glob(os.path.join(q,shot,'[0-9][0-9][0-9][0-9].???'))}   # the first folder in PROMO_FRAMES wins
     return _ls[shot]
 def load(shot,k):
     if shot[0]=='M' or shot[:2]=='R_':

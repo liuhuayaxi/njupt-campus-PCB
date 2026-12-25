@@ -55,7 +55,6 @@ def drawback(t):   # crystal -> board, t = frame of shot P (negative: still in t
 def libcam(t):     # board -> sticker, t = frame of shot S (negative: still among the stands). Distance, sideways, up, in widths of the library: the last of the push, then back over the sheet
     d=LIBW*50/36; e=ease((t-9)/63,2.1); return d*(1+.00018*max(0,9-t)**2)*(71/6.85/d)**e,-4.53/6.85*e,-5.565/6.85*e,e
 # ---- names: one line each, nothing else. text, film frame in, out, left edge and baseline (1920 x 1080), dark ink on a light ground?
-NAMES=[('PCB 电路板',B0+1194,AT['E']+226,96,930,True),('3D 立体图腾柱',AT['G']+88,AT['G']+216,1232,930,False),('激光内雕水晶',AT['L']+174,AT['L']+306,96,930,False),
+NAMES=[('PCB 电路板',B0+1180,AT['E']+9,95,572,True),('3D 立体图腾柱',AT['G']+88,AT['G']+216,1232,930,False),('激光内雕水晶',AT['L']+174,AT['L']+306,96,930,False),
        ('3D 打印展示架',AT['P']+138,AT['P']+246,104,930,True),('校园贴纸',AT['S']+62,AT['S']+160,104,930,True),('纪念金币',AT['K']+150,AT['J']+80,104,930,False)]
 def aside(f): return -.13*ease((f-142)/44,1.6)*(1-ease((f-300)/80,1.6))   # crystal: the lens shifts, the block stands right of the middle and leaves room for its name
-def asideE(f): return ease((f-12)/26,1.6)*(1-ease((f-176)/26,1.6))        # the boards that lie on their side do the same
