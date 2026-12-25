@@ -17,10 +17,13 @@ def neutral(c):
 LAST=lambda shot:RENDER[shot]-LEAD.get(shot,0)-1/SUB
 INK=(14,23,33); WHT=(255,255,255); GOLD=(236,182,92); RED=(240,52,34); PANEL=(15,25,36); PW=730
 def font(w):
-    c={'H':[os.path.join(BUILD,'heavy.otf'),'~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':[os.path.join(BUILD,'medium.otf'),'~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc']}[w]
+    c={'H':[os.path.join(BUILD,'heavy.otf'),'~/Library/Fonts/SourceHanSansCN-Heavy.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Black.ttc'],'M':[os.path.join(BUILD,'medium.otf'),'~/Library/Fonts/SourceHanSansCN-Medium.otf','/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc'],
+       'N':[os.path.join(BUILD,'names.ttf'),'C:/Windows/Fonts/STXINGKA.TTF','~/Library/Fonts/STXINGKA.TTF']}[w]   # N: the running script (xingkai) for the people in the thanks
     for p in c:
         p=os.path.expanduser(p)
         if os.path.exists(p): return skia.Typeface.MakeFromFile(p,2 if p.endswith('ttc') else 0)
+    if w=='N' and '--strict' in sys.argv: raise FileNotFoundError('no running script font for the names')
+    return font('H')
 TF={}
 def F(w,s):
     if w not in TF: TF[w]=font(w)
@@ -66,8 +69,8 @@ def captions(c,f):
     for i,(role,who) in enumerate(CREDITS):
         d=t+18+10*i; text(c,role,X,y,46,'M',(158,174,190),f,d,9999); x=X+176; rows=[who[j:j+3] for j in range(0,len(who),3)]
         for r_ in rows:
-            for j,n_ in enumerate(r_): text(c,n_,x+j*250,y,56,'H',WHT,f,d+4+3*j,9999)
-            y+=88
+            for j,n_ in enumerate(r_): text(c,n_,x+j*270,y+4,76,'N',WHT,f,d+4+3*j,9999)
+            y+=94
         y+=34
 def veil(img,f):
     """the end cards darken the family behind them, more on the left where the letters are"""
@@ -256,6 +259,7 @@ if __name__=='__main__':
         v=['-c:v','libx265','-preset',os.environ.get('X265','medium'),'-crf','14','-maxrate','60M','-bufsize','90M','-profile:v','main10','-tag:v','hvc1','-x265-params',x]
     else: v=['-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high']
     p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','rgb48le' if HDR else 'bgr24','-s',f'{PX}x{PY}','-r',r_,'-i','-',*([] if MUTE else ['-ss',f'{RG[0]/fps:.4f}','-i',wav]),'-vf',vf,*v,'-colorspace',col[0],'-color_primaries',col[1],'-color_trc',col[2],*([] if MUTE else ['-c:a','aac','-b:a','320k','-ar','48000','-shortest']),'-movflags','+faststart',out],stdin=subprocess.PIPE)
+    if CREDITS and RG[1]>THANKS*SUB: F('N',76)   # say so at once if the font is not there
     GM()
     with Pool(int(os.environ.get('COMP_WORKERS',max(2,os.cpu_count()-2)))) as pool:
         q=deque(); it=iter(ids); i=0; room=4*pool._processes   # never more finished pictures waiting than the encoder can take: a 4K one is 50 MB
