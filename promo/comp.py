@@ -2,6 +2,7 @@
 # uv run --with numpy --with opencv-python-headless --with skia-python python comp.py OUT.mp4 AUDIO.wav [--still f,f,...] [--frames DIR]
 import os,sys,json,subprocess,glob,numpy as np,cv2,skia
 from multiprocessing import get_context
+from collections import deque
 Pool=get_context("spawn").Pool
 from plan import *
 HERE=os.path.dirname(os.path.abspath(__file__)); BUILD=os.environ.get('PROMO_BUILD',os.path.join(HERE,'build')); FRS=[os.path.join(BUILD,d) for d in os.environ.get('PROMO_FRAMES','frames').split(';')]
@@ -256,7 +257,10 @@ if __name__=='__main__':
     p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','rgb48le' if HDR else 'bgr24','-s',f'{PX}x{PY}','-r',r_,'-i','-','-ss',f'{RG[0]/fps:.4f}','-i',wav,'-vf',vf,*v,'-colorspace',col[0],'-color_primaries',col[1],'-color_trc',col[2],'-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
     GM()
     with Pool(int(os.environ.get('COMP_WORKERS',max(2,os.cpu_count()-2)))) as pool:
-        for i,b in enumerate(pool.imap(job,ids,chunksize=4)):
-            p.stdin.write(b)
-            if i%240==0: print(i,flush=True)
+        q=deque(); it=iter(ids); i=0; room=4*pool._processes   # never more finished pictures waiting than the encoder can take: a 4K one is 50 MB
+        while True:
+            while len(q)<room and (k:=next(it,None)) is not None: q.append(pool.apply_async(job,(k,)))
+            if not q: break
+            p.stdin.write(q.popleft().get()); i+=1
+            if i%240==1: print(i-1,flush=True)
     p.stdin.close(); print('exit',p.wait())
