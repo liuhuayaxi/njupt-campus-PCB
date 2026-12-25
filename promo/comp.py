@@ -252,7 +252,7 @@ if __name__=='__main__':
     else: vf=f'scale={size}:out_color_matrix=bt709:out_range=tv,format='+('yuv420p10le' if UHD else 'yuv420p'); col=['bt709']*3
     if UHD:   # HEVC for streaming: 10 bit, closed two-second groups, capped rate, index at the front, hvc1 so that Apple devices play it
         x=f'keyint={2*fps}:min-keyint={fps}:open-gop=0:repeat-headers=1:aud=1:colorprim={col[1]}:transfer={col[2]}:colormatrix={col[0]}:range=limited'+(f':hdr10=1:hdr10-opt=1:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L({int(PEAK_NITS*10000)},50):max-cll={os.environ.get('MAXCLL','1000,300')}' if HDR else '')
-        v=['-c:v','libx265','-preset',os.environ.get('X265','medium'),'-crf','17','-maxrate','60M','-bufsize','90M','-profile:v','main10','-tag:v','hvc1','-x265-params',x]
+        v=['-c:v','libx265','-preset',os.environ.get('X265','medium'),'-crf','14','-maxrate','60M','-bufsize','90M','-profile:v','main10','-tag:v','hvc1','-x265-params',x]
     else: v=['-c:v','libx264','-preset','slow','-crf','17','-maxrate','22M','-bufsize','44M','-profile:v','high']
     p=subprocess.Popen([os.environ.get('FFMPEG','ffmpeg'),'-v','error','-y','-f','rawvideo','-pix_fmt','rgb48le' if HDR else 'bgr24','-s',f'{PX}x{PY}','-r',r_,'-i','-','-ss',f'{RG[0]/fps:.4f}','-i',wav,'-vf',vf,*v,'-colorspace',col[0],'-color_primaries',col[1],'-color_trc',col[2],'-c:a','aac','-b:a','320k','-ar','48000','-shortest','-movflags','+faststart',out],stdin=subprocess.PIPE)
     GM()
