@@ -95,7 +95,7 @@ def shotB(n=B_LEN):
     def at(cl,which,sx,sy,D):   # world point that lands on a given screen position from a solved pose
         a,z,fp,_=SP[cl]; p=(a,z)[which]; d=ray(p); rr=d.cross(Vector((0,0,1))).normalized(); u=rr.cross(d); return Vector(p[:3])+(d+rr*((sx-960)/fp)+u*((540-sy)/fp))*D
     b=[s[2] for s in STOPS]; name('南大门',.062,at('R_gate',0,960,150,.50),90,lit,b[0]-26,b[0]+92); name('教学楼',.125,at('R_teach',0,1360,330,.62),62,lit,b[1]-20,b[1]+100); name('图书馆',.062,at('R_lib',0,955,372,.50),90,lit,b[2]-22,b[2]+146); sq=name('战邮广场',.185,(t.x,t.y,.462),90,lit,ORB0+34,DAWN[0]-4)
-    for f in range(ORB0,DAWN[0]+12,2): q=hermite(f)[0]; key(sq,'rotation_euler',(math.radians(84),0,math.atan2(q.y-t.y,q.x-t.x)+math.pi/2),f+1)   # it keeps facing us as we go round
+    for f in range(ORB0,DAWN[0]+12,2): q=hermite(f)[0]; key(sq,'rotation_euler',Euler((math.radians(84),0,math.atan2(q.y-t.y,q.x-t.x)+math.pi/2)),f+1)   # it keeps facing us as we go round
     for s,x,y,z,f0,f1 in DAYNAMES:   # by day: one or two at a time, over the building they belong to, always square to the lens
         v=px(x,y); o=name(s,.165,(v.x,v.y,.08+z),90,ink,f0,f1); e_=None
         for f in range(f0-1,f1+13): e_=CAMQ[f+1].to_euler('XYZ',e_) if e_ else CAMQ[f+1].to_euler('XYZ'); key(o,'rotation_euler',e_,f+1)
@@ -304,28 +304,33 @@ def shotS(n=RENDER['S']):
     HOOK=H_
     def off(q):   # rigid pose at the instant the last bit of glue lets go
         am,R=q['am'],q['R']; F=q['U']+R*am*1.02; s=F-q['uc']; un=F-R*math.sin(am)-(s-am*R)*math.cos(am); z=R*(1-math.cos(am))+(s-am*R)*math.sin(am); return Vector((q['d'][0]*(un-q['uc']),q['d'][1]*(un-q['uc']),z)),Vector((-q['d'][1],q['d'][0],0))
+    def pose(k,f):   # where a sticker is, and how it is turned
+        q=items[k]; y,t=state(k,f); C=q['C']+Vector((0,0,.012)); r1,r2,r3,sp=q['r']
+        if t<=0:
+            p=C; qt=Q((0,0,1),0)
+            if k!=hero and SHAKE0<f<BURST+4: s_=shake(f,k); wa,wb,pa,pb=q['w']; p=C+Vector((.17*math.sin(wb*f+pa),.17*math.sin(wa*f+pb),.09+.09*math.sin(wa*f*1.1+pa)))*s_; qt=Q((0,0,1),5.4*s_*math.sin(wa*f+pa))@Q((1,0,0),2.4*s_*math.sin(wb*f+pb))
+        else:
+            dp,ax=off(q); am=math.degrees(q['am'])
+            if k==hero:
+                # peeled off by hand, so it takes no part in the burst: it waits beside the sheet, feels the push, and starts to float and tilt as weightlessly as the others hang.
+                # From there it goes home exactly as they do, in the middle of the queue
+                h=ease(t/46,1.7); tb_=max(0.,f-BURST); e_=ease(tb_/52,1.5); n0=Vector((-1.,0,0)); push=.35*(1-math.exp(-tb_/9)); p=(C+dp).lerp(Vector((-11.15-push,.95,3.6)),h)+Vector((0,.22*math.sin(f/21.)*h,1.1*math.sin(math.pi*min(1,t/30))))
+                th=am*(1-ease(t/40,1.5)); qt=Q((n0.y,-n0.x,0),-5*e_)@Q((0,0,1),9*r1*e_+.10*r1*tb_)@Q((r2,1.,0),6*r3*e_+.12*r3*tb_)@Q(ax,th)
+            else:
+                # thrown off by the burst: fast, then almost weightless, then gone
+                h=1-math.exp(-t/7.5); dr=Vector((q['C'].x,q['C'].y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hov=q['hov']; p=(C+dp*math.exp(-t/4)).lerp(hov,h)+Vector((n0.x*.030,n0.y*.014,.03*sp))*t
+                sp_=[0,360,0,-360,360][k%5]; tk=4.5+4*abs(r2); qt=Q((n0.y,-n0.x,0),-5*h)@Q((0,0,1),9*r1*h+.10*r1*t)@Q((r2,1.,0),6*r3*h+.12*r3*t-sp_*math.exp(-t/tk))@Q(ax,am*math.exp(-t/5))
+            xy,tw,zz=home(q,f)
+            if xy>0: p=Vector((lerp(p.x,C.x,xy),lerp(p.y,C.y,xy),lerp(p.z,C.z,zz)+1.4*math.sin(math.pi*xy)*(1-zz))); qt=qt.slerp(Quaternion() if qt.w>=0 else -Quaternion(),tw)
+        return p,qt
     for f in range(n):
         a=eout(f/84,2.4);  bz=ease((f-SHAKE0-10)/(BURST-SHAKE0-10),1.6)*(1. if f<=BURST else math.exp(-(f-BURST)/5)); jx,jy,jr=(bz*v for v in(.11*math.sin(f*1.63),.09*math.sin(f*1.87+1),.55*math.sin(f*1.41+2))); key(root,'location',(jx,0,jy),f+1); key(root,'rotation_quaternion',R0@Q((0,0,1),jr),f+1)
         kb.value=bend_at(f); kb.keyframe_insert('value',frame=f+1); tb=max(0,f-BURST); bk_=1-ease((f-RETURN+30)/28,1.8); key(blank,'location',(0,-.0009*tb*tb*bk_,(-11*(1-math.exp(-tb/9))-.05*tb)*bk_),f+1)
         for k,q in enumerate(items):
-            y,t=state(k,f); C=q['C']+Vector((0,0,.012)); r1,r2,r3,sp=q['r']; o=q['obj']
-            if t<=0:
-                p=C; qt=Q((0,0,1),0)
-                if k!=hero and SHAKE0<f<BURST+4: s_=shake(f,k); wa,wb,pa,pb=q['w']; p=C+Vector((.17*math.sin(wb*f+pa),.17*math.sin(wa*f+pb),.09+.09*math.sin(wa*f*1.1+pa)))*s_; qt=Q((0,0,1),5.4*s_*math.sin(wa*f+pa))@Q((1,0,0),2.4*s_*math.sin(wb*f+pb))
-            else:
-                dp,ax=off(q); am=math.degrees(q['am'])
-                if k==hero:
-                    # peeled off by hand, so it takes no part in the burst: it waits beside the sheet, feels the push, and starts to float and tilt as weightlessly as the others hang.
-                    # From there it goes home exactly as they do, in the middle of the queue
-                    h=ease(t/46,1.7); tb_=max(0.,f-BURST); e_=ease(tb_/52,1.5); n0=Vector((-1.,0,0)); push=.35*(1-math.exp(-tb_/9)); p=(C+dp).lerp(Vector((-11.15-push,.95,3.6)),h)+Vector((0,.22*math.sin(f/21.)*h,1.1*math.sin(math.pi*min(1,t/30))))
-                    th=am*(1-ease(t/40,1.5)); qt=Q((n0.y,-n0.x,0),-5*e_)@Q((0,0,1),9*r1*e_+.10*r1*tb_)@Q((r2,1.,0),6*r3*e_+.12*r3*tb_)@Q(ax,th)
-                else:
-                    # thrown off by the burst: fast, then almost weightless, then gone
-                    h=1-math.exp(-t/7.5); dr=Vector((q['C'].x,q['C'].y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hov=q['hov']; p=(C+dp*math.exp(-t/4)).lerp(hov,h)+Vector((n0.x*.030,n0.y*.014,.03*sp))*t
-                    sp_=[0,360,0,-360,360][k%5]; tk=4.5+4*abs(r2); qt=Q((n0.y,-n0.x,0),-5*h)@Q((0,0,1),9*r1*h+.10*r1*t)@Q((r2,1.,0),6*r3*h+.12*r3*t-sp_*math.exp(-t/tk))@Q(ax,am*math.exp(-t/5))
-                xy,tw,zz=home(q,f)
-                if xy>0: p=Vector((lerp(p.x,C.x,xy),lerp(p.y,C.y,xy),lerp(p.z,C.z,zz)+1.4*math.sin(math.pi*xy)*(1-zz))); qt=qt.slerp(Quaternion() if qt.w>=0 else -Quaternion(),tw)
-            key(o,'location',p,f+1); key(o,'rotation_quaternion',qt,f+1)
+            o=q['obj']; ks=[(f,f)]
+            if k==hero and f<=q['t1']<f+1:   # it comes off between these two keys: a clean step, placed where no shutter is open at 60 pictures a second
+                m_=f+(.25 if q['t1']<f+.5 else .75); ks+=[(m_-.09,min(m_-.09,q['t1'])),(m_+.09,max(m_+.09,q['t1']+.001))]
+            for at_,t_ in ks: p,qt=pose(k,t_); key(o,'location',p,at_+1); key(o,'rotation_quaternion',qt,at_+1)
         C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-104)/64,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.5*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-(1+max(0,f-BURST)/3.4)*math.exp(-max(0,f-BURST)/3.4)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-PEEL0-68)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
         if f<PEEL0+6:   # out of the library: the sticker sits where the drawing on the card was, the camera draws back over the sheet and on to the crest
             dd,sx,sz,e=libcam(f); D=dd*6.85; tg_=Vector((4.53+sx*6.85,0,5.565+sz*6.85)); pos=(tg_+Vector((0,-D-.2*(1-e),0))).lerp(cl,z1); tg=tg_.lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1)

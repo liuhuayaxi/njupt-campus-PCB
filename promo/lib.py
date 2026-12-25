@@ -1,5 +1,5 @@
 import bpy,math,os,sys
-from mathutils import Vector,Matrix
+from mathutils import Vector,Matrix,Euler
 HERE=os.path.dirname(os.path.abspath(__file__)); REPO=os.path.join(HERE,'..',''); BUILD=os.environ.get('PROMO_BUILD',os.path.join(HERE,'build'))+os.sep
 W,H,T=6.1092,8.8981,.16      # board, 1 unit = 10 mm
 FPS=30
@@ -122,11 +122,15 @@ def cam_key(o,f,pos,tgt,lens=50,fstop=None,focus=None,up=(0,0,1),roll=0):
     if fstop:
         o.data.dof.use_dof=True; o.data.dof.aperture_fstop=fstop; o.data.dof.focus_distance=focus if isinstance(focus,(int,float)) else abs((Vector(focus)-pos).dot(d)) if focus is not None else (tgt-pos).length
         o.data.dof.keyframe_insert('aperture_fstop',frame=f); o.data.dof.keyframe_insert('focus_distance',frame=f)
-_kq={}
+_kq={}; _ke={}
 def key(ob,path,val,f,idx=-1):
     if path=='rotation_quaternion':   # q and -q are the same pose; keep neighbours on the same side or motion blur takes the long way round
         if ob.name in _kq and _kq[ob.name].dot(val)<0: val=-val
         _kq[ob.name]=val.copy()
+    elif isinstance(val,Euler):   # an angle may pass 180 degrees between two keys: keep counting, or the picture halfway between them (60 a second) looks the opposite way
+        val=val.copy()
+        if ob.name in _ke: val.make_compatible(_ke[ob.name])
+        _ke[ob.name]=val.copy()
     setattr(ob,path,val); ob.keyframe_insert(path,frame=f)
 def ease(x,p=3):
     x=max(0,min(1,x)); return x**p/(x**p+(1-x)**p)
