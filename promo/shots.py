@@ -57,7 +57,7 @@ def shotB(n=B_LEN):
     add(OVER[1]+23,(.35,-1.60,.33),(.42,-.62,.14),1430,4.5); stop(1); t_=(t.x,t.y,.17)
     for k_ in range(7):   # the wide circle: round the square from the south, by the east and the north, back to the south-west, rising a little
         u_=k_/6; az_=math.radians(-104+(296)*u_); R_=1.62-.16*math.sin(math.pi*u_); add(ORB0+(ORB1-ORB0)*u_,(t.x+R_*math.cos(az_),t.y+R_*math.sin(az_),.56+.34*u_),t_,1480,7.)
-    add(860,(-.50,-.02,1.0),(-.03,1.24,.12),1450,7.); add(922,(.26,.36,.86),(.80,1.60,.10),1450,7.); add(988,(1.29,.72,.60),(1.54,1.50,.10),1450,5.6); add(1032,(1.56,.91,.545),(1.665,1.595,.10),1450,5.6); add(LIFTOFF-6,(1.605,.945,.525),(1.68,1.605,.10),1450,5.6); add(LIFTOFF+50,(1.56,.72,.85),(1.58,1.52,.05),1450,7.)   # past the sports halls and the canteen to the dormitories in the east, and there it takes its time
+    add(860,(-.50,-.02,1.0),(-.03,1.24,.12),1450,7.); add(922,(.26,.36,.86),(.80,1.60,.10),1450,7.); add(980,(.88,.57,.62),(.98,1.26,.10),1450,5.6); add(1012,(.98,.62,.585),(1.07,1.29,.10),1450,5.6); add(1052,(1.45,.85,.56),(1.60,1.54,.10),1450,5.6); add(LIFTOFF-2,(1.53,.89,.555),(1.665,1.56,.10),1450,5.6); add(LIFTOFF+50,(1.49,.68,.86),(1.57,1.48,.05),1450,7.)   # past the sports halls and the canteen, down to Taoyuan just below it and across to Liyuan
     def hermite(f):
         i=max(j for j,q in enumerate(W) if q[0]<=f); i=min(i,len(W)-2); a,b=W[i],W[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
         def tan(j,c_):
@@ -257,7 +257,7 @@ def curl_peel(L,o,d,front,R,am):
     """L: flat vertices. Everything behind the peel front has left the liner: it rolls up a cylinder of radius R, then runs straight at angle am"""
     u=(L[:,:2]-o)@d; s=np.maximum(0.,front-u); a=np.minimum(s/R,am); ex=np.maximum(0.,s-am*R); X=L.copy(); un=front-R*np.sin(a)-ex*math.cos(am); X[:,:2]+=np.where(s>0,un-u,0.)[:,None]*d; X[:,2]+=R*(1-np.cos(a))+ex*math.sin(am); return X
 def shotS(n=RENDER['S']):
-    """a thin printed sheet. The crest is peeled from one corner, lets go and turns to face us; the others start to tremble, harder and harder, burst off the sheet all at once, hang, and fly back to their places; the camera follows them in, onto the crest"""
+    """a thin printed sheet. The crest is peeled from one corner, lets go and turns to face us; that jerk sends rings over the paper from the place it left, the others jump as each one passes and are thrown off by the last, nearest first; they hang, and fly back to their places; the camera follows them in, onto the crest"""
     global HOOK
     c=camera(); world((.62,.70,.80),.62,(.95,.97,1)); studio(z=-30,back=34); area('key',(-24,-34,30),(0,0,0),14,17000,(1,.98,.95)); st=area('strip',(24,-30,18),(0,0,0),4,5200,(1,.96,.9),26); area('fill',(20,-40,-20),(0,0,0),16,5000,(.88,.94,1))
     nl_=area('near',(-10,-84,16),(0,-58,0),12,1.,(1,.99,.98)); nl_.visible_glossy=False
@@ -271,8 +271,9 @@ def shotS(n=RENDER['S']):
         items.append(dict(obj=o,C=C,L=L,ce=ce,sz=float(max(hi-lo))/10))
     hero=min(range(len(items)),key=lambda k:np.hypot(items[k]['ce'][0]-26,items[k]['ce'][1]-148)); order=sorted([k for k in range(len(items)) if k!=hero],key=lambda k:items[k]['C'].length); rk={k:i for i,k in enumerate(order)}
     for k,q in enumerate(items):
-        th=math.radians(232) if k==hero else rg.choice([math.radians(a) for a in(215,325,232,308)]); q['d']=dd=np.array([math.cos(th),math.sin(th)]); u=q['L'][:,:2]@dd; q['o']=dd*u.min(); q['U']=float(np.ptp(u)); q['uc']=float(-u.min()); q['R']=.42 if k==hero else .30; q['am']=math.radians(84 if k==hero else 66); q['r']=[rg.uniform(-1,1) for _ in range(3)]+[rg.uniform(.85,1.2)]
-        q['t0'],q['t1']=(PEEL0,PEEL1) if k==hero else (BURST-3,BURST+.12*rk[k]); q['tr']=RETURN+RSTEP*(11.5 if k==hero else rk[k]); q['w']=[rg.uniform(1.15,1.75),rg.uniform(1.3,1.9),rg.uniform(0,6.3),rg.uniform(0,6.3)]
+        th=math.radians(232) if k==hero else rg.choice([math.radians(a) for a in(215,325,232,308)]); away=np.array(q['C'][:2])-np.array(items[hero]['C'][:2]); q['far']=float(np.hypot(*away)); q['d']=dd=np.array([math.cos(th),math.sin(th)]) if k==hero else away/q['far']; q['rad']=Vector((*(away/max(q['far'],1e-6)),0));   # the edge that faces the empty place comes up first
+        u=q['L'][:,:2]@dd; q['o']=dd*u.min(); q['U']=float(np.ptp(u)); q['uc']=float(-u.min()); q['R']=.42 if k==hero else .30; q['am']=math.radians(84 if k==hero else 66); q['r']=[rg.uniform(-1,1) for _ in range(3)]+[rg.uniform(.85,1.2)]
+        q['t0'],q['t1']=(PEEL0,PEEL1) if k==hero else (BURST-3,BURST+.26*max(0.,q['far']-5)); q['tr']=RETURN+RSTEP*(11.5 if k==hero else rk[k]); q['w']=[rg.uniform(1.15,1.75),rg.uniform(1.3,1.9),rg.uniform(0,6.3),rg.uniform(0,6.3)]
     # where they hang after the burst: round the sheet, pushed apart until none covers another; the crest keeps its place on the left
     B_=[]
     for k,q in enumerate(items):
@@ -294,9 +295,19 @@ def shotS(n=RENDER['S']):
         q=items[k]
         if f>=q['tr']: return .24*max(0.,1-(f-q['tr'])/8)**1.5,0.   # back on the liner: the last corner is pressed flat
         if k==hero: return peel(f,q['t0'],q['t1']),max(0.,f-q['t1'])
-        s=shake(f,k); return s*(.05+.27*(.5+.5*math.sin(q['w'][0]*f+q['w'][2]))**1.4),max(0.,f-q['t1'])
-    def shake(f,k):   # 0..1, starts near the empty crest and spreads outwards while it builds
-        d=(items[k]['C']-items[hero]['C']).length; return ease((f-SHAKE0-1.1*d)/(BURST-SHAKE0-1.1*d-2),1.5)**1.2 if f<BURST+4 else 1.
+        e,lo=hit(q,f); return min(.44,lo+.20*e),max(0.,f-q['t1'])
+    def hit(q,f):   # -> how hard a ring is passing under this sticker just now, and how loose the ones before have left it
+        u=[(a,f-w-q['far']/WSPEED) for w,a in WAVES]; return sum(a*math.exp(-(x/2.8)**2) for a,x in u),sum(.062*a*ease(x/5,1.5) for a,x in u)
+    def pull(f):   # the sheet goes with the hand; when the crest lets go it springs back and rings down
+        if f>=PEEL1: return math.exp(-(f-PEEL1)/6.5)*math.cos(.62*(f-PEEL1))
+        x=(f-PEEL0-4)/(PEEL1-PEEL0-4); return ease(x/.40,1.5)*(.70+.30*ease((x-.45)/.55,1.5))*(1+.05*math.sin(f*1.7)*(1-max(0.,x))) if x>0 else 0.
+    HOLE=items[hero]['C']; TENT=1.1
+    def swell_(x,y,f):   # height of the paper: pulled up round the crest, then the rings, then the blow
+        r2=(x-HOLE.x)**2+(y-HOLE.y)**2; r_=np.sqrt(r2); z=TENT*pull(f)*np.exp(-r2/72.)
+        for w,a in WAVES:
+            t=f-w
+            if 0<t<44: s=r_-WSPEED*t; z=z+a*.80*(np.exp(-(s/2.0)**2)-.45*np.exp(-((s+3.4)/2.4)**2))*np.minimum(1.,.45+r_/5)*np.exp(-r_/34)*min(1.,t/2.)
+        b=ease((f-287)/13,2.) if f<=BURST else math.exp(-(f-BURST)/3.5); return z+(1.9*b*np.exp(-r2/(2*(3.2+7*b)**2)) if b>.002 else 0.)
     bend_at=lambda f:1-.75*ease(f/84,1.4)
     def home(q,f): x=max(0.,min(1.,1-(q['tr']-f)/RFLY)); return ease(x,1.9),ease(x,1.7),x**3.2   # sideways, turning, and last the slap onto the paper
     def H_(f):
@@ -304,10 +315,11 @@ def shotS(n=RENDER['S']):
         for k,q in enumerate(items):
             y,t=state(k,f); L=q['L']; am=(math.radians(38)+math.radians(100)*ease(y/.34,1.4)-math.radians(54)*ease((y-.42)/.55,1.4)) if k==hero else math.radians(38)+(q['am']-math.radians(38))*min(1.,y*2.4)
             if t<=0:
-                X=curl_peel(L,q['o'],q['d'],y*(q['U']+q['R']*am*1.02),q['R'],am) if y>0 else L.copy(); wx=X[:,0]+q['C'].x; wy=X[:,1]+q['C'].y; X[:,2]+=(.011*wx**2-.0025*wy**2)*bd
+                X=curl_peel(L,q['o'],q['d'],y*(q['U']+q['R']*am*1.02),q['R'],am) if y>0 else L.copy(); wx=X[:,0]+q['C'].x; wy=X[:,1]+q['C'].y; X[:,2]+=(.011*wx**2-.0025*wy**2)*bd+swell_(wx,wy,f)
             else:   # free: the roll it was bent into springs back and rings down
-                u=L[:,:2]@q['d']; kp=(.55*math.exp(-t/9) if k==hero else .30*math.exp(-t/16)*math.cos(t*.55))/q['sz']+.10/q['sz']*(1-math.exp(-t/20))*math.sin(f/19+k)+(.5*math.exp(-t/20) if k!=hero else 0)/q['sz']; X=L.copy(); hb=home(q,f)[1]; wx=X[:,0]+q['C'].x; wy=X[:,1]+q['C'].y; X[:,2]+=kp*u*u*.5*(1-hb)+(.011*wx**2-.0025*wy**2)*bd*hb
+                u=L[:,:2]@q['d']; kp=(0. if k==hero else .30*math.exp(-t/16)*math.cos(t*.55))/q['sz']+.10/q['sz']*(1-math.exp(-t/20))*math.sin(f/19+k)+(.5*math.exp(-t/20) if k!=hero else 0)/q['sz']; X=L.copy(); hb=home(q,f)[1]; wx=X[:,0]+q['C'].x; wy=X[:,1]+q['C'].y; X[:,2]+=kp*u*u*.5*(1-hb)+(.011*wx**2-.0025*wy**2)*bd*hb
             setco(q['obj'],X)
+        W_=Z.copy(); W_[:,2]+=swell_(P[:,0],P[:,1],f)/bd; kb.data.foreach_set('co',W_.ravel()); blank.data.update_tag()
     HOOK=H_
     def off(q):   # rigid pose at the instant the last bit of glue lets go
         am,R=q['am'],q['R']; F=q['U']+R*am*1.02; s=F-q['uc']; un=F-R*math.sin(am)-(s-am*R)*math.cos(am); z=R*(1-math.cos(am))+(s-am*R)*math.sin(am); return Vector((q['d'][0]*(un-q['uc']),q['d'][1]*(un-q['uc']),z)),Vector((-q['d'][1],q['d'][0],0))
@@ -315,28 +327,29 @@ def shotS(n=RENDER['S']):
         q=items[k]; y,t=state(k,f); C=q['C']+Vector((0,0,.012)); r1,r2,r3,sp=q['r']
         if t<=0:
             p=C; qt=Q((0,0,1),0)
-            if k!=hero and SHAKE0<f<BURST+4: s_=shake(f,k); wa,wb,pa,pb=q['w']; p=C+Vector((.17*math.sin(wb*f+pa),.17*math.sin(wa*f+pb),.09+.09*math.sin(wa*f*1.1+pa)))*s_; qt=Q((0,0,1),5.4*s_*math.sin(wa*f+pa))@Q((1,0,0),2.4*s_*math.sin(wb*f+pb))
+            if k!=hero and SHAKE0<f<=q['t1']: e,lo=hit(q,f); n_=q['rad']; wa,wb,pa,pb=q['w']; tl=13*e*min(1.,5.5/q['U']); p=C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])))+n_*.14*e+Vector((math.sin(wb*f+pa),math.sin(wa*f+pb),0))*.10*lo; qt=Q((-n_.y,n_.x,0),tl)@Q((0,0,1),(3.5*r1*e+3.*lo*math.sin(wa*f+pa)))
         else:
-            dp,ax=off(q); am=math.degrees(q['am'])
+            dp,ax=off(q); am=math.degrees(q['am']); dp=dp+Vector((0,0,TENT*(1-ease(t/18,1.5)))) if k==hero else dp
             if k==hero:
                 # peeled off by hand, so it takes no part in the burst: it waits beside the sheet, feels the push, and starts to float and tilt as weightlessly as the others hang.
                 # From there it goes home exactly as they do, in the middle of the queue
                 h=ease(t/46,1.7); tb_=max(0.,f-BURST); e_=ease(tb_/52,1.5); n0=Vector((-1.,0,0)); push=.35*(1-math.exp(-tb_/9)); p=(C+dp).lerp(Vector((-11.15-push,.95,3.6)),h)+Vector((0,.22*math.sin(f/21.)*h,1.1*math.sin(math.pi*min(1,t/30))))
                 th=am*(1-ease(t/40,1.5)); qt=Q((n0.y,-n0.x,0),-5*e_)@Q((0,0,1),9*r1*e_+.10*r1*tb_)@Q((r2,1.,0),6*r3*e_+.12*r3*tb_)@Q(ax,th)
             else:
-                # thrown off by the burst: fast, then almost weightless, then gone
-                h=1-math.exp(-t/7.5); dr=Vector((q['C'].x,q['C'].y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hov=q['hov']; p=(C+dp*math.exp(-t/4)).lerp(hov,h)+Vector((n0.x*.030,n0.y*.014,.03*sp))*t
-                sp_=[0,360,0,-360,360][k%5]; tk=4.5+4*abs(r2); qt=Q((n0.y,-n0.x,0),-5*h)@Q((0,0,1),9*r1*h+.10*r1*t)@Q((r2,1.,0),6*r3*h+.12*r3*t-sp_*math.exp(-t/tk))@Q(ax,am*math.exp(-t/5))
+                # thrown outwards from the empty place: the near edge first, a steep tilt that dies away, never so far that the back shows; then almost weightless
+                h=1-math.exp(-t/7.5); n_=q['rad']; dr=Vector((q['C'].x,q['C'].y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hump=lambda T_:t/T_*math.exp(1-t/T_); e,_l=hit(q,q['t1']); tl=13*e*min(1.,5.5/q['U'])   # it was hinged on its far edge
+                p=(C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])))+n_*.14*e).lerp(q['hov'],h)+n_*1.5*hump(4.)+Vector((0,0,2.4*hump(5.)))+Vector((n0.x*.030,n0.y*.014,.03*sp))*t
+                qt=Q((n0.y,-n0.x,0),-5*h)@Q((0,0,1),9*r1*h+.10*r1*t+34*r1*hump(4.5))@Q((r2,1.,0),6*r3*h+.12*r3*t)@Q((-n_.y,n_.x,0),tl*math.exp(-t/3)+(44+10*abs(r2))*hump(3.4))
             xy,tw,zz=home(q,f)
             if xy>0: p=Vector((lerp(p.x,C.x,xy),lerp(p.y,C.y,xy),lerp(p.z,C.z,zz)+1.4*math.sin(math.pi*xy)*(1-zz))); qt=qt.slerp(Quaternion() if qt.w>=0 else -Quaternion(),tw)
         return p,qt
     for f in range(n):
-        a=eout(f/84,2.4);  bz=ease((f-SHAKE0-10)/(BURST-SHAKE0-10),1.6)*(1. if f<=BURST else math.exp(-(f-BURST)/5)); jx,jy,jr=(bz*v for v in(.11*math.sin(f*1.63),.09*math.sin(f*1.87+1),.55*math.sin(f*1.41+2))); key(root,'location',(jx,0,jy),f+1); key(root,'rotation_quaternion',R0@Q((0,0,1),jr),f+1)
+        a=eout(f/84,2.4);  pl=pull(f); th_=sum(a*math.exp(-(f-w)/4)*math.sin(.85*(f-w)) for w,a in WAVES if f>w); key(root,'location',(-.32*pl,-.85*pl+.28*th_,-.16*pl),f+1); key(root,'rotation_quaternion',R0@Q((0,1,0),2.3*pl)@Q((1,0,0),-1.3*pl+.35*th_)@Q((0,0,1),.55*pl),f+1)   # dragged towards the hand; a jolt with every ring
         kb.value=bend_at(f); kb.keyframe_insert('value',frame=f+1); tb=max(0,f-BURST); bk_=1-ease((f-RETURN+30)/28,1.8); key(blank,'location',(0,-.0009*tb*tb*bk_,(-11*(1-math.exp(-tb/9))-.05*tb)*bk_),f+1)
         for k,q in enumerate(items):
             o=q['obj']; ks=[(f,f)]
-            if k==hero and f<=q['t1']<f+1:   # it comes off between these two keys: a clean step, placed where no shutter is open at 60 pictures a second
-                m_=f+(.25 if q['t1']<f+.5 else .75); ks+=[(m_-.09,min(m_-.09,q['t1'])),(m_+.09,max(m_+.09,q['t1']+.001))]
+            if k==hero and f<=q['t1']<f+1:   # it comes off between these two keys: a clean step, placed where no shutter is open, at 30 or at 60 pictures a second
+                m_=f+(.5 if '--sub' not in sys.argv else .25 if q['t1']<f+.5 else .75); ks+=[(m_-.09,min(m_-.09,q['t1'])),(m_+.09,max(m_+.09,q['t1']+.001))]
             for at_,t_ in ks: p,qt=pose(k,t_); key(o,'location',p,at_+1); key(o,'rotation_quaternion',qt,at_+1)
         C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-84)/64,1.9); z2=ease((f-(PEEL1+4))/54,1.9); kick=(.5*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-(1+max(0,f-BURST)/3.4)*math.exp(-max(0,f-BURST)/3.4)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-PEEL0-54)/36,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
         if f<PEEL0+6:   # out of the library: the sticker sits where the drawing on the card was, the camera draws back over the sheet and on to the crest

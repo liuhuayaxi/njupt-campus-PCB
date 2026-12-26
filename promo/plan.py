@@ -10,7 +10,7 @@ B0=300-LOCK    # film frame = B0 + frame of shot B
 # the signal stops at two places on its way to Zhanyou square; between them the camera flies over teaching blocks 4 and 5 with it (OVER: first and last frame of that). start frame in shot B, frames of real footage, clip name, map pixel the signal waits at
 STOPS=[('南大门','R_gate',190,84,(718,1650)),('图书馆','R_lib',410,128,(786,1212))]; OVER=(332,364)
 SQUARE=640; ORB0,ORB1=596,800; DAWN=(736,824); LIFTOFF=1080   # the signal reaches the totem; the wide circle round it, during which day breaks; a flight east, close to two rows of dormitories; the climb from there back to the bare board
-DAYNAMES=[('新体育馆',598,600,.285,828,878,.165),('体育馆',690,545,.145,862,914,.165),('南三食堂',905,600,.145,910,968,.165),('李苑',1130,586,.022,984,1074,.115),('桃苑',1150,650,.022,996,1074,.110)]   # place names by day, one at a time: text, map pixel, height, in, out, size
+DAYNAMES=[('新体育馆',598,600,.285,828,878,.165),('体育馆',690,545,.145,862,914,.165),('南三食堂',905,600,.145,910,968,.165),('桃苑',868,742,.022,964,1026,.112),('李苑',1136,622,.022,1024,1078,.112)]   # place names by day, one at a time: text, map pixel, height, in, out, size
 CLIPLEN=dict(R_gate=84,R_lib=98,R_totem=72)   # frames in each clip; a stop longer than its clip plays it slower
 IN,HOLD,OUT,BACK=13,22,15,19; PACE=dict(R_lib=(18,36,16,19)); LEAD=dict(P=54)   # LEAD: shot P is rendered from 54 frames before its cut, the crystal dissolves into it
 def ease(x,p=3.): x=max(0.,min(1.,x)); return x**p/(x**p+(1-x)**p)
@@ -24,7 +24,10 @@ def wipe(i,n,clip='',j=0):
         I,Q,O,B=PACE[clip]; c=steps(j); a=H(i/I,0.,c,.034,0.,I) if i<I else c if i<I+Q else H(min(1.,(i-I-Q)/O),c,1.03,0.,.0,O); return (1.06*ease((i-(n-B))/B,1.9) if i>=n-B else 0.)-.02,a if i<I+Q+O else 1.03
     return b-.02,a if i<IN+HOLD+OUT else 1.03
 # the crest sticker: how far the peel front has run, 0..1, with the little stick-slip jerks of real adhesive
-PEEL0,PEEL1=144,238; SHAKE0,BURST=248,300
+PEEL0,PEEL1=144,240; SHAKE0,BURST=240,300
+# pulling the crest off is what sets the others loose. The sheet is dragged along, snaps back when the last corner lets go, and from the empty place rings run out over the paper,
+# each sooner and stronger than the one before; the last one throws the stickers off, the nearest first. frame, strength
+WAVES=((240,.85),(260,1.),(280,1.2),(290,1.4)); WSPEED=1.05   # units of the sheet (10 mm) a ring runs in a frame
 # after the burst every sticker flies back, the crest among them: when each lands on its own spot (rank in the queue)
 RETURN,RSTEP,RFLY=358,.70,25; HOME=352   # HOME: the camera sets off towards the crest
 # stands (shot P): frames at which the three boards land, and the frame of the left stand clicks home; the turn; the move onto the library card
