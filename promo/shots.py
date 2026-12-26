@@ -36,7 +36,7 @@ def shotB(n=B_LEN):
     # when the signal is where
     def arc(q): v=px(*q); return min(zip([(p-v).length for p in P.P],P.L))[1]
     K=[(LOCK+6,0.)]
-    for nm,cl,b,m,q in STOPS: K+=[(b+4,arc(q)),(b+m-10,arc(q)+.03)]
+    for nm,cl,b,m,q in STOPS: K+=[(b+4,arc(q)),(b+m-(BACK+4 if cl=='R_gate' else 10),arc(q)+(0. if cl=='R_gate' else .03))]   # at the gate it sets off while the real place still covers the picture, and leads the camera through
     K+=[(SQUARE,P.len)]
     def U(f):
         for (a,x),(b,y) in zip(K,K[1:]):
@@ -53,7 +53,7 @@ def shotB(n=B_LEN):
     add(OVER[1]+23,(.35,-1.60,.33),(.42,-.62,.14),1430,4.5); stop(1); t_=(t.x,t.y,.17)
     for k_ in range(7):   # the wide circle: round the square from the south, by the east and the north, back to the south-west, rising a little
         u_=k_/6; az_=math.radians(-104+(296)*u_); R_=1.62-.16*math.sin(math.pi*u_); add(ORB0+(ORB1-ORB0)*u_,(t.x+R_*math.cos(az_),t.y+R_*math.sin(az_),.56+.34*u_),t_,1480,7.)
-    add(862,(-.44,.10,.98),(.04,1.22,.12),1450,7.); add(924,(.34,.42,.84),(.84,1.62,.10),1450,7.); add(990,(1.26,.62,.52),(1.52,1.46,.05),1450,5.6); add(LIFTOFF-12,(1.46,.72,.45),(1.57,1.53,.05),1450,5.6); add(LIFTOFF+50,(1.40,.55,.72),(1.45,1.45,.05),1450,7.)   # past the sports halls and the canteen to the dormitories in the east, and there it takes its time
+    add(860,(-.50,-.02,1.0),(-.03,1.24,.12),1450,7.); add(922,(.26,.36,.86),(.80,1.60,.10),1450,7.); add(988,(1.29,.74,.50),(1.51,1.52,.13),1450,5.); add(1032,(1.50,.92,.385),(1.575,1.60,.15),1450,4.5); add(LIFTOFF-6,(1.545,.955,.365),(1.585,1.61,.155),1450,4.5); add(LIFTOFF+50,(1.52,.70,.70),(1.50,1.52,.05),1450,7.)   # past the sports halls and the canteen to the dormitories in the east, and there it takes its time
     def hermite(f):
         i=max(j for j,q in enumerate(W) if q[0]<=f); i=min(i,len(W)-2); a,b=W[i],W[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
         def tan(j,c_):
@@ -96,7 +96,7 @@ def shotB(n=B_LEN):
         return o
     def at(cl,which,sx,sy,D):   # world point that lands on a given screen position from a solved pose
         a,z,fp,_=SP[cl]; p=(a,z)[which]; d=ray(p); rr=d.cross(Vector((0,0,1))).normalized(); u=rr.cross(d); return Vector(p[:3])+(d+rr*((sx-960)/fp)+u*((540-sy)/fp))*D
-    b=[s[2] for s in STOPS]; name('南大门',.062,at('R_gate',0,960,150,.50),90,lit,b[0]-26,b[0]+50); name('教学楼',.125,at('R_teach',0,1360,330,.62),62,lit,OVER[0]-14,OVER[1]+6); name('图书馆',.062,at('R_lib',0,955,372,.50),90,lit,b[1]-22,b[1]+72);   # each name on the first approach only: it goes while the real place covers the picture
+    b=[s[2] for s in STOPS]; name('南大门',.062,at('R_gate',0,960,150,.50),90,lit,b[0]-26,b[0]+50); name('教学楼',.125,at('R_teach',0,1360,330,.62),62,lit,OVER[0]-14,OVER[1]-8); name('图书馆',.062,at('R_lib',0,955,372,.50),90,lit,b[1]-22,b[1]+72);   # each name on the first approach only: it goes while the real place covers the picture
     sq=name('战邮广场',.185,(t.x,t.y,.462),90,lit,ORB0+34,DAWN[0]-4)
     for f in range(ORB0,DAWN[0]+12,2): q=hermite(f)[0]; key(sq,'rotation_euler',Euler((math.radians(84),0,math.atan2(q.y-t.y,q.x-t.x)+math.pi/2)),f+1)   # it keeps facing us as we go round
     for s,x,y,z,f0,f1,sz in DAYNAMES:   # by day: one or two at a time, over the building they belong to, always square to the lens
