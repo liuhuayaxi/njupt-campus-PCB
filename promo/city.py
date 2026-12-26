@@ -75,9 +75,9 @@ def city(night=1.):
         b.box(s*.0535-.0115,s*.0535+.0115,-.110,-.050,.004,.1130,cream,c=.001)
         for q in range(3): x=sorted((s*.185,s*.075)); b.box(x[0]+.012+q*.034,x[0]+.030+q*.034,-.02,.06,.0900,.0975,tin,c=.001)   # rooftop plant: chip capacitors
     b.box(-.0440,.0440,-.100,.130,.004,.1130,Fg); b.box(-.0750,.0750,-.128,.140,.1130,.1185,steel,c=.0015)
-    for k,c in enumerate(((.45,.10,.05),(.75,.06,.04),(.90,.30,.03),(.92,.70,.05),(.10,.50,.13),(.05,.22,.65),(.30,.10,.50))):   # rainbow stairs -> rainbow ribbon cable
-        x=-.0195+k*.0065; q=[(-.098,.026),(-.114,.021),(-.132,.010),(-.150,.0050),(-.190,.0042),(-.262,.0040)]; mt=simple('wire%d'%k,(*c,1),.35); v=[];f=[]
-        for i,(y,z) in enumerate(q): xx=x*(1+.18*i/5)+.007*math.sin(i*.9)*(i/5); v+=[(xx+.0034*math.cos(a*math.tau/8),y,z+.0034*math.sin(a*math.tau/8)) for a in range(8)]
+    for k,c in enumerate(((.45,.10,.05),(.75,.06,.04),(.90,.30,.03),(.92,.70,.05),(.10,.50,.13),(.05,.22,.65),(.30,.10,.50))):   # rainbow stairs -> rainbow ribbon cable, as wide as the stairs; seen from where the real clip was filmed its middle is a plumb line
+        x=-.0234+k*.0078; q=[(-.098,.026),(-.114,.021),(-.132,.010),(-.150,.0050),(-.190,.0042),(-.262,.0040)]; mt=simple('wire%d'%k,(*c,1),.35); v=[];f=[]
+        for i,(y,z) in enumerate(q): xx=x*(1+.18*i/5)+.0030*max(0.,(i-3)/2); v+=[(xx+.0041*math.cos(a*math.tau/8),y,z+.0041*math.sin(a*math.tau/8)) for a in range(8)]
         for i in range(len(q)-1): f+=[(8*i+a,8*i+(a+1)%8,8*i+8+(a+1)%8,8*i+8+a) for a in range(8)]
         b.raw(v,f,mt)
     me['library']=b.mesh('library')

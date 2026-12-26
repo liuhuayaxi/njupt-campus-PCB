@@ -36,7 +36,7 @@ def shotB(n=B_LEN):
     # when the signal is where
     def arc(q): v=px(*q); return min(zip([(p-v).length for p in P.P],P.L))[1]
     K=[(LOCK+6,0.)]
-    for nm,cl,b,m,q in STOPS: K+=[(b+4,arc(q)),(b+m-10,arc(q)+(.16 if cl=='R_teach' else .03))]
+    for nm,cl,b,m,q in STOPS: K+=[(b+4,arc(q)),(b+m-10,arc(q)+.03)]
     K+=[(SQUARE,P.len)]
     def U(f):
         for (a,x),(b,y) in zip(K,K[1:]):
@@ -46,12 +46,14 @@ def shotB(n=B_LEN):
     SP=stop_poses(); W=[]; p0,d0,L0=pose_cam(1.); W.append((LOCK-1,p0,p0+d0*2.2,1594.,9.,2.2,0))
     def add(f,pos,tg,fp,fs,fd=None): pos,tg=Vector(pos),Vector(tg); W.append((f,pos,tg,fp,fs,fd or (tg-pos).length,0))
     def stop(k):
-        nm,cl,b,m,_=STOPS[k]; a,z,fp,D=SP[cl]; fs=dict(R_gate=5.6,R_teach=6.3,R_lib=5.,R_totem=9.)[cl]
+        nm,cl,b,m,_=STOPS[k]; a,z,fp,D=SP[cl]; fs=dict(R_gate=5.6,R_lib=5.,R_totem=9.)[cl]
         for f,p,e in((b,a,1),(b+m,z,2)): p_=Vector(p[:3]); W.append((f,p_,p_+ray(p)*D,fp,fs,D,e))
-    add(150,(.13,-4.02,.40),(.13,-2.3,.14),1500,6.); stop(0); add(296,(g.x,g.y+.02,.125),(g.x,g.y+1.,.16),1430,4.,.6); stop(1); add(440,(.36,-1.62,.33),(.42,-.62,.14),1430,4.5); stop(2); t_=(t.x,t.y,.17)
+    add(150,(.13,-4.02,.40),(.13,-2.3,.14),1500,6.); stop(0); add(296,(g.x,g.y+.02,.125),(g.x,g.y+1.,.16),1430,4.,.6)
+    for f_,y_,z_,p_ in((OVER[0],-2.05,.620,.85),(OVER[1],-1.84,.575,.80)): v_=Vector((.199,y_,z_)); add(f_,v_,v_+ray((0,0,0,p_,.012))*.95,1400,6.3)   # over blocks 4 and 5, never stopping: the signal runs along beside them
+    add(OVER[1]+23,(.35,-1.60,.33),(.42,-.62,.14),1430,4.5); stop(1); t_=(t.x,t.y,.17)
     for k_ in range(7):   # the wide circle: round the square from the south, by the east and the north, back to the south-west, rising a little
         u_=k_/6; az_=math.radians(-104+(296)*u_); R_=1.62-.16*math.sin(math.pi*u_); add(ORB0+(ORB1-ORB0)*u_,(t.x+R_*math.cos(az_),t.y+R_*math.sin(az_),.56+.34*u_),t_,1480,7.)
-    add(944,(-.40,.02,1.0),(.16,1.02,.12),1450,7.); add(1010,(.36,.46,.94),(.72,1.86,.12),1450,7.); add(LIFTOFF,(-.02,.72,1.10),(.16,2.12,.10),1450,7.); add(LIFTOFF+50,(-.05,.55,1.5),(.10,1.7,.05),1450,8.)
+    add(862,(-.44,.10,.98),(.04,1.22,.12),1450,7.); add(924,(.34,.42,.84),(.84,1.62,.10),1450,7.); add(990,(1.26,.62,.52),(1.52,1.46,.05),1450,5.6); add(LIFTOFF-12,(1.46,.72,.45),(1.57,1.53,.05),1450,5.6); add(LIFTOFF+50,(1.40,.55,.72),(1.45,1.45,.05),1450,7.)   # past the sports halls and the canteen to the dormitories in the east, and there it takes its time
     def hermite(f):
         i=max(j for j,q in enumerate(W) if q[0]<=f); i=min(i,len(W)-2); a,b=W[i],W[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
         def tan(j,c_):
@@ -94,10 +96,11 @@ def shotB(n=B_LEN):
         return o
     def at(cl,which,sx,sy,D):   # world point that lands on a given screen position from a solved pose
         a,z,fp,_=SP[cl]; p=(a,z)[which]; d=ray(p); rr=d.cross(Vector((0,0,1))).normalized(); u=rr.cross(d); return Vector(p[:3])+(d+rr*((sx-960)/fp)+u*((540-sy)/fp))*D
-    b=[s[2] for s in STOPS]; name('南大门',.062,at('R_gate',0,960,150,.50),90,lit,b[0]-26,b[0]+92); name('教学楼',.125,at('R_teach',0,1360,330,.62),62,lit,b[1]-20,b[1]+100); name('图书馆',.062,at('R_lib',0,955,372,.50),90,lit,b[2]-22,b[2]+146); sq=name('战邮广场',.185,(t.x,t.y,.462),90,lit,ORB0+34,DAWN[0]-4)
+    b=[s[2] for s in STOPS]; name('南大门',.062,at('R_gate',0,960,150,.50),90,lit,b[0]-26,b[0]+50); name('教学楼',.125,at('R_teach',0,1360,330,.62),62,lit,OVER[0]-14,OVER[1]+6); name('图书馆',.062,at('R_lib',0,955,372,.50),90,lit,b[1]-22,b[1]+72);   # each name on the first approach only: it goes while the real place covers the picture
+    sq=name('战邮广场',.185,(t.x,t.y,.462),90,lit,ORB0+34,DAWN[0]-4)
     for f in range(ORB0,DAWN[0]+12,2): q=hermite(f)[0]; key(sq,'rotation_euler',Euler((math.radians(84),0,math.atan2(q.y-t.y,q.x-t.x)+math.pi/2)),f+1)   # it keeps facing us as we go round
-    for s,x,y,z,f0,f1 in DAYNAMES:   # by day: one or two at a time, over the building they belong to, always square to the lens
-        v=px(x,y); o=name(s,.165,(v.x,v.y,.08+z),90,ink,f0,f1); e_=None
+    for s,x,y,z,f0,f1,sz in DAYNAMES:   # by day: one or two at a time, over the building they belong to, always square to the lens
+        v=px(x,y); o=name(s,sz,(v.x,v.y,.08+z),90,ink,f0,f1); e_=None
         for f in range(f0-1,f1+13): e_=CAMQ[f+1].to_euler('XYZ',e_) if e_ else CAMQ[f+1].to_euler('XYZ'); key(o,'rotation_euler',e_,f+1)
     return n
 def lights_board(ramp=None):
@@ -190,19 +193,19 @@ def shotG(n=RENDER['G']):
     def air(k): q=real_pose(k); P=Vector(q[:3]); d=ray(q); D=8.55; tg=P+d*D; return [math.degrees(math.atan2(-d.y,-d.x))-360,math.degrees(math.asin(-d.z)),lg(D),*tg,lg(REALF*36/1920),0.]
     dif=lambda F,x:[(q-p_)/.5 for p_,q in zip(F(x),F(x+.5))]; at=lambda az,el,d,t,L:[az,el,lg(d),*t,lg(L),0.]
     C0=[-math.degrees(PHI),0.,lg(60.),*t0,lg(L0),0.]
-    K=[(0,C0,[0.]*8),(MOVE0,C0,[0.]*8),(82,at(-83,9,41,A_*2.9+up*3.9,50),None),(212,at(-98,8,39,A_*2.3+up*4.1,50),None),(266,at(-134,4,27,up*3.0,50),None),(304,at(-222,2,20,up*3.1,51),None),(344,at(-346,6,13.6,up*4.3,55),None),(REAL0,air(0),dif(air,0)),(REAL0+REALN,air(REALN),dif(air,REALN-.5)),(GEND,rel(0),dif(rel,0))]
+    K=[(0,C0,[0.]*8),(MOVE0,C0,[0.]*8),(76,at(-83,9,41,A_*2.9+up*3.9,50),None),(172,at(-98,8,39,A_*2.3+up*4.1,50),None),(218,at(-134,4,27,up*3.0,50),None),(252,at(-222,2,20,up*3.1,51),None),(287,at(-346,6,13.6,up*4.3,55),None),(REAL0,air(0),dif(air,0)),(REAL0+REALN,air(REALN),dif(air,REALN-.5)),(GEND,rel(0),dif(rel,0))]
     global HOOK
     solid=lambda f:[setattr(o,'visible_diffuse',f>=INK0) for o in obs+[ped]]; HOOK=solid
     for f in range(n):
         v=rel(f-GEND) if f>=GEND else air(f-REAL0) if REAL0<=f<=REAL0+REALN else hermite(K,f); az,el=math.radians(v[0]),math.radians(v[1]); D=math.exp(v[2]); tg=Vector(v[3:6]); e=Vector((math.cos(el)*math.cos(az),math.cos(el)*math.sin(az),math.sin(el))); uv=Vector((-math.sin(el)*math.cos(az),-math.sin(el)*math.sin(az),math.cos(el)))
         cam_key(c,f+1,tg+e*D,tg,math.exp(v[6]),lerp(16.,7.1,ease((f-20)/60)) if f<REAL0+REALN else lerp(6.3,16.,ease((f-REAL0-REALN)/50)),(tg+e*D-Vector((0,0,min(tg.z,7.)))).length-.6 if f>MOVE0 else D,up=uv,roll=v[7])
-        dim=ease((f-INK0+6)/52,1.5); o_=ease((f-248)/52,1.6); key(sl,'energy',lerp(E0,E1,dim)*(1-o_),f+1); key(sl,'spot_size',math.radians(lerp(84,42,dim)),f+1); vkey(lv,lerp(zf-.1,12.6,ease((f-INK0)/(INK1-INK0),1.35)),f+1); key(dove,'rotation_euler',(0,0,math.radians(DOVE*(1-ease((f-232)/118,1.5)) if f<REAL0+60 else DOVE)),f+1); e_=max(.002,ease((f-46)/36,1.6)); key(ped,'scale',(1,1,e_),f+1); key(ped,'location',(0,0,zf/2*e_),f+1); key(s2,'energy',.16*lerp(E0,E1,dim)*dim*(1-o_),f+1)   # REAL0+60: the real place fills the screen. The plinth grows down from the column once that has left the caption
-        bg.default_value=lerp(lerp(2.4,.10,dim),.62,o_); bg.keyframe_insert('default_value',frame=f+1); gone=A_*(60*ease((f-236)/66,1.7)); key(b,'location',Cb+gone,f+1); sw=-math.radians(19)*ease((f-SWING[0])/32,1.8)*(1-ease((f-SWING[1]+34)/34,1.8)); lp=Vector((p0.x*math.cos(sw)-p0.y*math.sin(sw),p0.x*math.sin(sw)+p0.y*math.cos(sw),p0.z)); key(so,'location',lp,f+1); key(so,'rotation_euler',(lp-(A_*2.+up*p0.z)).to_track_quat('Z','Y').to_euler(),f+1)   # later the board glides back into the dark to let the camera pass
+        dim=ease((f-INK0+6)/52,1.5); o_=ease((f-202)/50,1.6); key(sl,'energy',lerp(E0,E1,dim)*(1-o_),f+1); key(sl,'spot_size',math.radians(lerp(84,42,dim)),f+1); vkey(lv,lerp(zf-.1,12.6,ease((f-INK0)/(INK1-INK0),1.35)),f+1); key(dove,'rotation_euler',(0,0,math.radians(DOVE*(1-ease((f-188)/112,1.5)) if f<REAL0+60 else DOVE)),f+1); e_=max(.002,ease((f-46)/36,1.6)); key(ped,'scale',(1,1,e_),f+1); key(ped,'location',(0,0,zf/2*e_),f+1); key(s2,'energy',.16*lerp(E0,E1,dim)*dim*(1-o_),f+1)   # REAL0+60: the real place fills the screen. The plinth grows down from the column once that has left the caption
+        bg.default_value=lerp(lerp(2.4,.10,dim),.62,o_); bg.keyframe_insert('default_value',frame=f+1); gone=A_*(60*ease((f-192)/62,1.7)); key(b,'location',Cb+gone,f+1); sw=-math.radians(19)*ease((f-SWING[0])/32,1.8)*(1-ease((f-SWING[1]+34)/34,1.8)); lp=Vector((p0.x*math.cos(sw)-p0.y*math.sin(sw),p0.x*math.sin(sw)+p0.y*math.cos(sw),p0.z)); key(so,'location',lp,f+1); key(so,'rotation_euler',(lp-(A_*2.+up*p0.z)).to_track_quat('Z','Y').to_euler(),f+1)   # later the board glides back into the dark to let the camera pass
         q=ease((f-REAL0-REALN+14)/64,1.6)
         for lt,da,pw in((k1,54,3800*o_*(1-q)),(k2,-44,3600*q)): a=az+math.radians(da); kp=Vector((14*math.cos(a),14*math.sin(a),13.5)); key(lt,'location',kp,f+1); key(lt,'rotation_euler',(Vector((0,0,5.6))-kp).to_track_quat('-Z','Y').to_euler(),f+1); key(lt.data,'energy',pw,f+1)
         a=az+math.radians(152); key(rim,'location',(14*math.cos(a),14*math.sin(a),13),f+1); key(rim,'rotation_euler',(Vector((0,0,6))-Vector((14*math.cos(a),14*math.sin(a),13))).to_track_quat('-Z','Y').to_euler(),f+1); key(rim.data,'energy',lerp(1500*ease((f-36)/40),3600,o_),f+1)
         off=f>=REAL0+60; key(fl,'location',(0,0,0 if off else zf),f+1); key(ped,'hide_render',off,f+1)
-        for o in parts: key(o,'hide_render',f>=302,f+1)
+        for o in parts: key(o,'hide_render',f>=254,f+1)
     return n
 # ---- 3D-printed stands (objects come straight from stands/minimal-stands.blend, mm -> 0.1 unit)
 def stand(names,ref,back,front,portrait,loc=(0,0,0),yaw=0.,x0=0.):
@@ -331,12 +334,12 @@ def shotS(n=RENDER['S']):
             if k==hero and f<=q['t1']<f+1:   # it comes off between these two keys: a clean step, placed where no shutter is open at 60 pictures a second
                 m_=f+(.25 if q['t1']<f+.5 else .75); ks+=[(m_-.09,min(m_-.09,q['t1'])),(m_+.09,max(m_+.09,q['t1']+.001))]
             for at_,t_ in ks: p,qt=pose(k,t_); key(o,'location',p,at_+1); key(o,'rotation_quaternion',qt,at_+1)
-        C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-104)/64,1.9); z2=ease((f-(PEEL1+6))/62,1.9); kick=(.5*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-(1+max(0,f-BURST)/3.4)*math.exp(-max(0,f-BURST)/3.4)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-PEEL0-68)/44,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
+        C=items[hero]['C']; hw=Vector((C.x,0,C.y)); z1=ease((f-84)/64,1.9); z2=ease((f-(PEEL1+4))/54,1.9); kick=(.5*math.exp(-(f-BURST)/7)*math.sin((f-BURST)*1.5) if f>=BURST else 0.); wd=lerp(74,70,a) if f<PEEL1 else lerp(46-3.5*ease((f-SHAKE0)/(BURST-SHAKE0),1.4),70,1-(1+max(0,f-BURST)/3.4)*math.exp(-max(0,f-BURST)/3.4)); wide=Vector((.35*kick,-wd-1.1*abs(kick),.3*kick)); u=ease((f-PEEL0)/(PEEL1-PEEL0),1.2); u2=ease((f-PEEL0-54)/36,1.6); cl=hw+Vector((4.6-1.1*u-1.2*u2,-10.2+.7*u-5.6*u2,-4.4+.8*u+.6*u2)); pos=wide.lerp(cl,z1).lerp(wide,z2); tg=Vector((.35*kick,0,.3*kick)).lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1).lerp(Vector((0,0,0)),z2)
         if f<PEEL0+6:   # out of the library: the sticker sits where the drawing on the card was, the camera draws back over the sheet and on to the crest
             dd,sx,sz,e=libcam(f); D=dd*6.85; tg_=Vector((4.53+sx*6.85,0,5.565+sz*6.85)); pos=(tg_+Vector((0,-D-.2*(1-e),0))).lerp(cl,z1); tg=tg_.lerp(hw+Vector((-.1-.9*u2,-.5-1.1*u2,.15-.55*u2)),z1)
-        if f>412:   # the push in: starts while they are still flying home, ends on the framing the medal opens with
-            E=10.5; d0=-wide.y; e=ease((f-412)/128,1.75); D=d0*(E/d0)**e; w_=(d0-D)/(d0-E); tg=Vector((0,0,0)).lerp(hw+Vector((0,0,.22)),w_); pos=tg+Vector((0,-D+.012*max(0,f-S_LEN),0))
-        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),(tg-pos).length-.4*z1*(1-z2)); key(nl_.data,'energy',0.,f+1); key(st,'location',(26-44*(.5-.5*math.cos(math.pi*f/180)),-30,18),f+1); key(st.data,'energy',5200*(lerp(.45,1.,ease((f-104)/50))*(1-.85*ease((f-SHAKE0+6)/22)*(1-ease((f-RETURN-24)/30)))),f+1)
+        if f>HOME:   # the push in: starts while they are still flying home, ends on the framing the medal opens with
+            E=10.5; d0=-wide.y; e=ease((f-HOME)/(S_LEN-HOME),1.75); D=d0*(E/d0)**e; w_=(d0-D)/(d0-E); tg=Vector((0,0,0)).lerp(hw+Vector((0,0,.22)),w_); pos=tg+Vector((0,-D+.012*max(0,f-S_LEN),0))
+        cam_key(c,f+1,pos,tg,50,lerp(lerp(8,2.6,z1),8,z2),(tg-pos).length-.4*z1*(1-z2)); key(nl_.data,'energy',0.,f+1); key(st,'location',(26-44*(.5-.5*math.cos(math.pi*f/180)),-30,18),f+1); key(st.data,'energy',5200*(lerp(.45,1.,ease((f-84)/50))*(1-.85*ease((f-SHAKE0+6)/22)*(1-ease((f-RETURN-24)/30)))),f+1)
     return n
 # ---- gold medal: mirror field, frosted relief
 CR=2.25

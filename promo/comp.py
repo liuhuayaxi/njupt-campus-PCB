@@ -54,6 +54,8 @@ def captions(c,f):
     """the names of the six things, then the repository and the thanks at the very end (place names are real letters in the 3D scene)"""
     for s,a,b,x,y,ink in NAMES:
         if a<=f<b: label(c,s,x,y,88,ink,f,a,b)
+    for s,a,b,x,y,z in ASK:
+        if a<=f<b: label(c,s,x,y,z,False,f,a,b)
     o=TITLE
     if f<o: return
     t=THANKS if CREDITS else 9999; k=eio((f-o)/20); k2=eio((f-t+10)/26); # (the dark veil itself is laid on in veil(), in floating point, so that it shows no bands)
@@ -189,9 +191,9 @@ def reveal(im,clip,i,n):
     """frame i of n: the red line opens the real place, filmed from the same camera position, and closes it again"""
     j=min(1.,i/(n-1)); j=(1-j if clip=='R_totem' else j)*(CLIPLEN[clip]-1); ph=grade(real(clip,j))
     if clip=='R_totem': y_=(ph@LUM)[...,None]/255; ph=ph*(1-.20*np.clip((y_-.45)/.5,0,1))   # sunlit stone, brought down to the studio's
-    L,R=wipe(i,n); L*=W; R*=W; L,R=(W-R,W-L) if clip=='R_teach' else (L,R); m=(np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1))[...,None]; im=im*(1-m)+ph*m
+    L,R=wipe(i,n,clip,j); L*=W; R*=W; m=(np.clip(xx-L+.5,0,1)*np.clip(R-xx+.5,0,1))[...,None]; im=im*(1-m)+ph*m
     for e in (L,R):
-        if 0<e<W: im=redline(im,e,1. if i<IN+HOLD else 1.25)
+        if 0<e<W: im=redline(im,e,1. if i<sum(PACE.get(clip,(IN,HOLD))[:2]) else 1.25)
     return im
 def take(k):
     im=bloom(load('B',k).astype(np.float32),.42)
@@ -225,7 +227,7 @@ def frame(f):
     if shot=='K' and k<36:   # gold spreads over the print from the middle of the crest
         old=load('S',min(LAST('S'),S_LEN+k)).astype(np.float32); R=-.35+2.2*eio((k+1)/37,1.15); q=np.hypot(xx-W/2,(yy-H/2)*1.1)/(W/2); m=np.clip((R-q)/.60+.5,0,1)[...,None]; m=m*m*(3-2*m); im=old*(1-m)+im*m; im+=np.array([70,170,255],np.float32)*(np.exp(-((q-R)/.13)**2)*.24*min(1,(36-k)/10))[...,None]
     im=im*VIG
-    if f>=TITLE or any(a<=f<b for _,a,b,*_r in NAMES): im=overlay(np.clip(im,0,TOP),f)
+    if f>=TITLE or any(a<=f<b for _,a,b,*_r in NAMES+ASK): im=overlay(np.clip(im,0,TOP),f)
     if f<14: im*=(f/14)**1.3
     if f>=N-16: im*=max(0,(N-1-f)/15)**1.2
     rng=np.random.default_rng(int(round(f*SUB))); g=cv2.resize(rng.normal(0,1,(H//2,W//2)).astype(np.float32),(PX,PY))*1.4; im=im+g[...,None]
