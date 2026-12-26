@@ -58,8 +58,8 @@ def frame(inner):
 def front(edition='public'):
     P=frame(612); P.addPath(trace('college-emblem.png',1130)); s='厚德弘毅，求是笃行'; arc_text(P,s,752,128,[16.5,16.5,16.5,12.5,12.5,16.5,16.5,16.5])
     if edition=='class':
-        import json; low,rim=json.load(open(os.path.join(HERE,'class.json'),encoding='utf-8'))   # the two lines of a private edition, kept out of the repository
-        arc_text(P,low,690,62,5.0,True); arc_text(P,rim,812,82,8.6 if len(rim)<5 else [5.4,5.4,5.4,7.6]+[8.6]*(len(rim)-4),True)
+import json; low,rim=json.load(open(os.path.join(HERE,'class.json'),encoding='utf-8'))   # the two lines of a private edition, kept out of the repository
+        arc_text(P,low,690,62,5.0,True); arc_text(P,rim,812,82,8.6 if len(rim)<5 else [5.4,5.4,5.4,7.6]+[8.6]*(len(rim)-5),True)
     else: arc_text(P,'仙林校区·纪念',752,112,[14.5,14.5,14.5,10.,10.,14.5],True)
     return P
 def back():
