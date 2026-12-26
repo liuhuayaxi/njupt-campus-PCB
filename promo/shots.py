@@ -38,7 +38,11 @@ def shotB(n=B_LEN):
     K=[(LOCK+6,0.)]
     for nm,cl,b,m,q in STOPS: K+=[(b+4,arc(q)),(b+m-(BACK+4 if cl=='R_gate' else 10),arc(q)+(0. if cl=='R_gate' else .03))]   # at the gate it sets off while the real place still covers the picture, and leads the camera through
     K+=[(SQUARE,P.len)]
+    run=[(K[2][0],K[2][1])]+[(f_,arc((718,y_))) for f_,y_ in((276,1556),(298,1474),(OVER[0],1392),(OVER[1],1294))]+[(K[3][0],K[3][1])]   # gate to library in one go: always ahead of the camera, past blocks 4 and 5 while it looks down on them
     def U(f):
+        if run[0][0]<f<run[-1][0]:   # monotone cubic: it never stops between these
+            i=max(j for j,q in enumerate(run[:-1]) if q[0]<=f); D=[(b[1]-a[1])/(b[0]-a[0]) for a,b in zip(run,run[1:])]; m=[0.]+[2*D[j-1]*D[j]/(D[j-1]+D[j]) for j in range(1,len(D))]+[0.]; h=run[i+1][0]-run[i][0]; s=(f-run[i][0])/h
+            return run[i][1]*(2*s**3-3*s*s+1)+m[i]*h*(s**3-2*s*s+s)+run[i+1][1]*(3*s*s-2*s**3)+m[i+1]*h*(s**3-s*s)
         for (a,x),(b,y) in zip(K,K[1:]):
             if f<b: return x+(y-x)*ease((f-a)/(b-a),1.5)
         return P.len
