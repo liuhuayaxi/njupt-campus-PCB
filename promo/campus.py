@@ -1,4 +1,4 @@
-"""the real campus as a model, between the real clips and the board. python campus.py air|gate|library|sand --frames i,i,... [--out uhd] [--width 3840] [--spp 48] [--device OPTIX|CPU]
+"""the real campus as a model, between the real clips and the board. python campus.py air|gate|library|sand --frames i,i,... [--out uhd] [--width 3840] [--spp 48] [--device OPTIX|CPU] [--elsewhere LIST]
 Frame numbers count sixtieths of a second from the beginning of the passage: air from the cut to M6, gate from its stop, library in frames of shot B, sand in frames of shot B.
 The campus is "Xianlin at dusk" by ErenYeager-LJS, CC BY 4.0 (scene) and MIT (code): https://github.com/ErenYeager-LJS/NJUPT_Blender-by-GPT6.3_Astra . Build it there first; $CAMPUS is that folder.
 Changed here: other cameras, daylight, summer leaves, painted surfaces for the model that rises out of the board.
@@ -90,20 +90,28 @@ if __name__=='__main__':
             if x.type=='LIGHT' and x.users_collection and x.users_collection[0].name[:2]=='15': x.data.animation_data_clear(); x.data.energy*=.28
             if x.type in('MESH','CURVE') and '周界底座' not in x.name: g=x.matrix_world@(sum((Vector(v) for v in x.bound_box),Vector())/8); O.append((x,x.scale[2],math.hypot(g.x-START[0],g.y-START[1])))
     if kind=='library': r.use_border=True; r.use_crop_to_border=False; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=.44,1.,0.,1.   # left of the red line stands the real clip
-    s.view_layers[0].use_pass_position=True; im=r.image_settings; last=None; print('open %.0f s'%(time.time()-t0),flush=True)
-    for i in fr:
-        p=os.path.join(out,'%04d'%i)
-        if os.path.exists(p+'p.exr'): continue
-        t=time.time(); f=i/2
+    s.view_layers[0].use_pass_position=True; im=r.image_settings; last=None; s.view_layers[0].use_pass_position=True; print('open %.0f s'%(time.time()-t0),flush=True)
+    def pose(i):
+        global last
+        f=i/2
         if kind=='air': h=dusk(f); s.frame_set(int(h),subframe=h-int(h)); s.camera=o
         if kind=='sand':
             F=sand(f)[1]
             for x,z,d in O if F!=last else []: u=max(0.,min(1.,(F-d)/170.)); x.scale[2]=z*max(.002,1-(1-u)**3+.10*math.sin(math.pi*u)*u) if u<1 else z   # everything stands up as the light reaches it, a little past its height and back
             last=F
         a,u,b,q,c.lens=dict(air=cam_air,gate=cam_gate,library=cam_library,sand=cam_sand)[kind](f); o.matrix_world=Matrix(((a[0],u[0],b[0],q[0]),(a[1],u[1],b[1],q[1]),(a[2],u[2],b[2],q[2]),(0,0,0,1)))
-        r.resolution_x,r.resolution_y=wd,wd*9//16; cy.samples=spp; cy.use_denoising=True; r.use_compositing=kind!='sand'
-        if kind=='sand': im.media_type='MULTI_LAYER_IMAGE'; im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'; ext='.exr'
-        else: im.media_type='IMAGE'; im.file_format='PNG'; im.color_mode='RGB'; im.color_depth='16'; ext='.png'
-        r.filepath=p+'.part'+ext; bpy.ops.render.render(write_still=True); os.replace(p+'.part'+ext,p+ext); t1=time.time()
-        r.resolution_x,r.resolution_y=wd//2,wd*9//32; cy.samples=1; cy.use_denoising=False; r.use_compositing=False; im.media_type='MULTI_LAYER_IMAGE'; im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='32' if kind!='sand' else '16'; r.filepath=p+'.partp.exr'; bpy.ops.render.render(write_still=True); os.replace(p+'.partp.exr',p+'p.exr'); print('CAMPUS',kind,i,'%.1f + %.1f s'%(t1-t,time.time()-t1),flush=True)
+    def shoot(i,tail,ext):
+        p=os.path.join(out,'%04d'%i)+tail
+        if os.path.exists(p+ext) or '%s/%04d'%(NAMES[kind],i)+tail in there(): return
+        t=time.time(); pose(i); r.filepath=p+'.part'+ext; bpy.ops.render.render(write_still=True); os.replace(p+'.part'+ext,p+ext); print('CAMPUS',kind,i,tail or 'picture','%.1f s'%(time.time()-t),flush=True)
+    def there():   # what another machine has made already, read again before every picture
+        try: return set(open(opt('--elsewhere','')).read().split())
+        except OSError: return ()
+    # all pictures first, then all positions: nothing has to be loaded twice into the card when only the camera moves
+    r.resolution_x,r.resolution_y=wd,wd*9//16; cy.samples=spp; cy.use_denoising=True; r.use_compositing=kind!='sand'
+    if kind=='sand': im.media_type='MULTI_LAYER_IMAGE'; im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16'
+    else: im.media_type='IMAGE'; im.file_format='PNG'; im.color_mode='RGB'; im.color_depth='16'; im.compression=15
+    for i in fr: shoot(i,'','.exr' if kind=='sand' else '.png')
+    r.resolution_x,r.resolution_y=wd//2,wd*9//32; cy.samples=1; cy.use_denoising=False; r.use_compositing=False; im.media_type='MULTI_LAYER_IMAGE'; im.file_format='OPEN_EXR_MULTILAYER'; im.color_depth='16' if kind=='sand' else '32'
+    for i in fr: shoot(i,'p','.exr')
     os._exit(0)
