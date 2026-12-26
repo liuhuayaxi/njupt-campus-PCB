@@ -10,7 +10,7 @@ B0=300-LOCK    # film frame = B0 + frame of shot B
 # the signal stops at two places on its way to Zhanyou square; between them the camera flies over teaching blocks 4 and 5 with it (OVER: first and last frame of that). start frame in shot B, frames of real footage, clip name, map pixel the signal waits at
 STOPS=[('南大门','R_gate',190,84,(718,1650)),('图书馆','R_lib',410,128,(786,1212))]; OVER=(332,364)
 SQUARE=640; ORB0,ORB1=596,800; DAWN=(736,824); LIFTOFF=1080   # the signal reaches the totem; the wide circle round it, during which day breaks; a flight east, close to two rows of dormitories; the climb from there back to the bare board
-DAYNAMES=[('新体育馆',598,600,.285,828,878,.165),('体育馆',690,545,.145,862,914,.165),('南三食堂',905,600,.145,910,968,.165),('李苑',1022,604,.165,984,1074,.122),('桃苑',1056,675,.150,996,1074,.100)]   # place names by day, one at a time: text, map pixel, height, in, out, size
+DAYNAMES=[('新体育馆',598,600,.285,828,878,.165),('体育馆',690,545,.145,862,914,.165),('南三食堂',905,600,.145,910,968,.165),('李苑',1130,586,.022,984,1074,.115),('桃苑',1150,650,.022,996,1074,.110)]   # place names by day, one at a time: text, map pixel, height, in, out, size
 CLIPLEN=dict(R_gate=84,R_lib=98,R_totem=72)   # frames in each clip; a stop longer than its clip plays it slower
 IN,HOLD,OUT,BACK=13,22,15,19; PACE=dict(R_lib=(18,36,16,19)); LEAD=dict(P=54)   # LEAD: shot P is rendered from 54 frames before its cut, the crystal dissolves into it
 def ease(x,p=3.): x=max(0.,min(1.,x)); return x**p/(x**p+(1-x)**p)

@@ -40,9 +40,9 @@ def facade(name,col,rough,cw=.0165,ch=.0190,lit=.5,warm=(1.,.66,.30,1),slot=(.24
 def glow(name,col,gain):
     if name in bpy.data.materials: return bpy.data.materials[name]
     m=bpy.data.materials.new(name); n=N(nodes(m)); ng=n('ShaderNodeValue'); ng.name='night'; NIGHT.append(ng.outputs[0]); n('ShaderNodeOutputMaterial',{0:n('ShaderNodeBsdfPrincipled',{'Base Color':(.85,.83,.78,1),'Roughness':.35,'Emission Color':(*col,1),'Emission Strength':n.math('MULTIPLY',ng.outputs[0],gain)}).outputs[0]}); m.cycles.emission_sampling='NONE'; return m
-def text3d(s,size,mat,ext=.004,font='heavy'):
+def text3d(s,size,mat,ext=.004,font='heavy',round_=False):
     p=next(q for q in (BUILD+font+'.otf',os.path.expanduser('~/Library/Fonts/SourceHanSansCN-Heavy.otf'),'/usr/share/fonts/opentype/noto/NotoSansCJK-%s.ttc'%('Medium' if font=='medium' else 'Black')) if os.path.exists(q)); ft=bpy.data.fonts.get(os.path.basename(p)) or bpy.data.fonts.load(p,check_existing=True)
-    cu=bpy.data.curves.new(s,'FONT'); cu.font=ft; cu.body=s; cu.size=size; cu.extrude=ext; cu.bevel_depth=ext*.3 if size>.12 else 0.; cu.offset=-size*(.004 if size>.12 else .005 if font=='medium' else .013); cu.align_x='CENTER'; cu.align_y='BOTTOM'; cu.space_character=1.18; o=bpy.data.objects.new('t_'+s,cu); bpy.context.collection.objects.link(o); cu.materials.append(mat); return o
+    cu=bpy.data.curves.new(s,'FONT'); cu.font=ft; cu.body=s; cu.size=size; cu.extrude=ext; cu.bevel_depth=ext*.3 if size>.12 or round_ else 0.; cu.offset=-size*(.004 if size>.12 or round_ else .005 if font=='medium' else .013); cu.align_x='CENTER'; cu.align_y='BOTTOM'; cu.space_character=1.18; o=bpy.data.objects.new('t_'+s,cu); bpy.context.collection.objects.link(o); cu.materials.append(mat); return o
 def offset(P,d):   # inward offset of a polygon by moving every vertex along its bisector, good enough for soft hill outlines
     P=np.array(P,float); n=len(P); a=np.roll(P,1,0); b=np.roll(P,-1,0); t=b-a; t/=np.linalg.norm(t,axis=1)[:,None]+1e-9; ar=(P[:,0]*b[:,1]-b[:,0]*P[:,1]).sum(); nrm=np.c_[-t[:,1],t[:,0]]*(1 if ar>0 else -1); return P+nrm*d
 def resample(P,n,smooth=6):

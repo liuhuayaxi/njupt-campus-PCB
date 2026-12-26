@@ -57,7 +57,7 @@ def shotB(n=B_LEN):
     add(OVER[1]+23,(.35,-1.60,.33),(.42,-.62,.14),1430,4.5); stop(1); t_=(t.x,t.y,.17)
     for k_ in range(7):   # the wide circle: round the square from the south, by the east and the north, back to the south-west, rising a little
         u_=k_/6; az_=math.radians(-104+(296)*u_); R_=1.62-.16*math.sin(math.pi*u_); add(ORB0+(ORB1-ORB0)*u_,(t.x+R_*math.cos(az_),t.y+R_*math.sin(az_),.56+.34*u_),t_,1480,7.)
-    add(860,(-.50,-.02,1.0),(-.03,1.24,.12),1450,7.); add(922,(.26,.36,.86),(.80,1.60,.10),1450,7.); add(988,(1.29,.74,.50),(1.51,1.52,.13),1450,5.); add(1032,(1.50,.92,.385),(1.575,1.60,.15),1450,4.5); add(LIFTOFF-6,(1.545,.955,.365),(1.585,1.61,.155),1450,4.5); add(LIFTOFF+50,(1.52,.70,.70),(1.50,1.52,.05),1450,7.)   # past the sports halls and the canteen to the dormitories in the east, and there it takes its time
+    add(860,(-.50,-.02,1.0),(-.03,1.24,.12),1450,7.); add(922,(.26,.36,.86),(.80,1.60,.10),1450,7.); add(988,(1.29,.72,.60),(1.54,1.50,.10),1450,5.6); add(1032,(1.56,.91,.545),(1.665,1.595,.10),1450,5.6); add(LIFTOFF-6,(1.605,.945,.525),(1.68,1.605,.10),1450,5.6); add(LIFTOFF+50,(1.56,.72,.85),(1.58,1.52,.05),1450,7.)   # past the sports halls and the canteen to the dormitories in the east, and there it takes its time
     def hermite(f):
         i=max(j for j,q in enumerate(W) if q[0]<=f); i=min(i,len(W)-2); a,b=W[i],W[i+1]; h=b[0]-a[0]; s=(f-a[0])/h
         def tan(j,c_):
@@ -94,7 +94,7 @@ def shotB(n=B_LEN):
     # place names: floating letters, lit from within by night, plain ink by day. No poles
     lit=bpy.data.materials.new('sign_n'); q=N(nodes(lit)); q('ShaderNodeOutputMaterial',{0:q('ShaderNodeEmission',{0:(1.,.90,.76,1),1:1.0}).outputs[0]}); lit.cycles.emission_sampling='NONE'; ink=simple('letters',(.72,.022,.012,1),.30,spec=.5)
     def name(s,size,loc,tilt,mat,f0,f1,yaw=0.):
-        o=Y.text3d(s,size,mat,size*.035,'medium'); o.rotation_euler=(math.radians(tilt),0,math.radians(yaw)); loc=Vector(loc)
+        o=Y.text3d(s,size,mat,size*.035,'medium',mat is ink); o.rotation_euler=(math.radians(tilt),0,math.radians(yaw)); loc=Vector(loc)
         for f in range(f0-1,f0+23): e=1-(1-max(0,min(1,(f-f0)/20)))**3; key(o,'location',loc-Vector((0,0,size*.55*(1-e))),f+1); key(o,'scale',(max(.001,min(1,(f-f0)/7+.0)),)*3 if f<f0+7 else (1,1,1),f+1)
         for f in range(f1,f1+12): e=max(.001,1-ease((f-f1)/11,2.)); key(o,'scale',(e,)*3,f+1)
         return o
