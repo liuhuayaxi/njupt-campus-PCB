@@ -276,7 +276,7 @@ def shotS(n=RENDER['S']):
     hero=min(range(len(items)),key=lambda k:np.hypot(items[k]['ce'][0]-26,items[k]['ce'][1]-148)); order=sorted([k for k in range(len(items)) if k!=hero],key=lambda k:items[k]['C'].length); rk={k:i for i,k in enumerate(order)}
     for k,q in enumerate(items):
         th=math.radians(232) if k==hero else rg.choice([math.radians(a) for a in(215,325,232,308)]); away=np.array(q['C'][:2])-np.array(items[hero]['C'][:2]); q['far']=float(np.hypot(*away)); q['d']=dd=np.array([math.cos(th),math.sin(th)]) if k==hero else away/q['far']; q['rad']=Vector((*(away/max(q['far'],1e-6)),0));   # the edge that faces the empty place comes up first
-        u=q['L'][:,:2]@dd; q['o']=dd*u.min(); q['U']=float(np.ptp(u)); q['uc']=float(-u.min()); q['R']=.42 if k==hero else .30; q['am']=math.radians(84 if k==hero else 66); q['r']=[rg.uniform(-1,1) for _ in range(3)]+[rg.uniform(.85,1.2)]
+        u=q['L'][:,:2]@dd; q['o']=dd*u.min(); q['U']=float(np.ptp(u)); q['uc']=float(-u.min()); q['wp']=float(np.abs(q['L'][:,:2]@np.array([-dd[1],dd[0]])).max()); q['R']=.42 if k==hero else .30; q['am']=math.radians(84 if k==hero else 66); q['r']=[rg.uniform(-1,1) for _ in range(3)]+[rg.uniform(.85,1.2)]
         q['t0'],q['t1']=(PEEL0,PEEL1) if k==hero else (BURST-3,BURST+.26*max(0.,q['far']-5)); q['tr']=RETURN+RSTEP*(11.5 if k==hero else rk[k]); q['w']=[rg.uniform(1.15,1.75),rg.uniform(1.3,1.9),rg.uniform(0,6.3),rg.uniform(0,6.3)]
     # where they hang after the burst: round the sheet, pushed apart until none covers another; the crest keeps its place on the left
     LIFT=[.45,0,2.7,4.5,0,6.3,0,1.35,0,.9,5.4,0,3.15,5.4,0,3.15,3.15,4.5,0,3.15,3.15,0,0,1.8,0]   # how much higher each one flies, so that no two pass through each other (solved once, the check is that no pair meets)
@@ -335,7 +335,9 @@ def shotS(n=RENDER['S']):
         q=items[k]; y,t=state(k,f); C=q['C']+Vector((0,0,.012)); r1,r2,r3,sp=q['r']
         if t<=0:
             p=C; qt=Q((0,0,1),0)
-            if k!=hero and SHAKE0<f<=q['t1']: e,lo=hit(q,f); n_=q['rad']; wa,wb,pa,pb=q['w']; tl=13*e*min(1.,5.5/q['U']); p=C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])))+n_*.14*e; g_,ph=trem(f,q['far']); s1,s2=math.sin(ph+pa*.25),math.sin(ph*.93+pb); p=p+Vector((-n_.y*.065*s2+n_.x*.035*s1,n_.x*.065*s2+n_.y*.035*s1,.050*(1+s1)))*g_; qt=Q((-n_.y,n_.x,0),tl+1.5*g_*s1)@Q((n_.x,n_.y,0),1.1*g_*s2)@Q((0,0,1),3.5*r1*e+1.5*g_*math.sin(ph*1.07+pb))
+            if k!=hero and SHAKE0<f<=q['t1']:
+                e,lo=hit(q,f); n_=q['rad']; wa,wb,pa,pb=q['w']; g_,ph=trem(f,q['far']); s1,s2=math.sin(ph+pa*.25),math.sin(ph*.93+pb); tl=13*e*min(1.,5.5/q['U'])+1.1*g_*(1+s1)*min(1.,5./q['U']); ro=1.0*g_*s2*min(1.,3./q['wp'])   # hinged on the far edge and on the lower side: it only ever lifts, it never dips into the paper
+                p=C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])+math.sin(math.radians(abs(ro)))*q['wp']))+n_*.14*e; p=p+Vector((-n_.y*.065*s2+n_.x*.035*s1,n_.x*.065*s2+n_.y*.035*s1,.040*(1+s1)))*g_; qt=Q((-n_.y,n_.x,0),tl)@Q((n_.x,n_.y,0),ro)@Q((0,0,1),3.5*r1*e+1.5*g_*math.sin(ph*1.07+pb))
         else:
             dp,ax=off(q); am=math.degrees(q['am']); dp=dp+Vector((0,0,TENT*(1-ease(t/18,1.5)))) if k==hero else dp
             if k==hero:
