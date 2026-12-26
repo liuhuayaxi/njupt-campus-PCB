@@ -232,11 +232,15 @@ def fall(f,a,b,h): x=max(0.,min(1.,(f-a)/(b-a))); return h*(1-x**1.7) if f>=a el
 # ---- sticker sheet
 HOOK=None
 ST=BUILD+'stickers/'
-def print_mat(name,file,back=(.80,.79,.76,1),alpha=False):
+def print_mat(name,file,back=(.80,.79,.76,1),alpha=False,gloss=None):
     m=bpy.data.materials.new(name); n=N(nodes(m)); im=bpy.data.images.load(ST+file); t=n('ShaderNodeTexImage',image=im,interpolation='Cubic',extension='EXTEND')
     g=n('ShaderNodeNewGeometry').outputs['Backfacing']; col=n.mix(g,n.mix(.0,t.outputs[0],(1,1,1,1)),back); nz=n('ShaderNodeTexNoise',{'Vector':n('ShaderNodeTexCoord').outputs['UV'],'Scale':7.,'Detail':2.}).outputs[0]
     bp=n('ShaderNodeBump',{'Strength':.10,'Distance':.05,'Height':nz}).outputs[0]
-    p=n('ShaderNodeBsdfPrincipled',{'Base Color':col,'Roughness':.42,'Specular IOR Level':.4,'Coat Weight':n.fmix(g,.9,.0),'Coat Roughness':.10,'Coat Normal':bp}).outputs[0]
+    co=.9
+    if gloss:   # the lacquer mirrors the lamps: less of it while the stickers turn in the air, or their print drowns in white
+        v=n('ShaderNodeValue'); co=v.outputs[0]
+        for f,w in gloss: co.default_value=w; co.keyframe_insert('default_value',frame=f+1)
+    p=n('ShaderNodeBsdfPrincipled',{'Base Color':col,'Roughness':.42,'Specular IOR Level':.4,'Coat Weight':n.fmix(g,co,.0),'Coat Roughness':.10,'Coat Normal':bp}).outputs[0]
     if alpha: p=n('ShaderNodeMixShader',{0:t.outputs[1],1:n('ShaderNodeBsdfTransparent').outputs[0],2:p}).outputs[0]
     n('ShaderNodeOutputMaterial',{0:p}); return m
 def sheetmesh(name,x0,y0,x1,y1,mat,k=150):
@@ -263,7 +267,7 @@ def shotS(n=RENDER['S']):
     nl_=area('near',(-10,-84,16),(0,-58,0),12,1.,(1,.99,.98)); nl_.visible_glossy=False
     root=bpy.data.objects.new('root',None); bpy.context.collection.objects.link(root); root.rotation_mode='QUATERNION'
     blank,P=sheetmesh('blank',0,0,176,250,print_mat('blank','blank.jpg'),50); blank.parent=root; blank.shape_key_add(name='flat'); kb=blank.shape_key_add(name='bend'); Z=P.copy(); Z[:,2]=.011*P[:,0]**2-.0025*P[:,1]**2; kb.data.foreach_set('co',Z.ravel())
-    d=np.load(ST+'stickers.npz'); m=print_mat('vinyl','sheet.jpg'); rim=simple('rim',(.90,.90,.885,1),.34); items=[]; rg=np.random.default_rng(5)
+    d=np.load(ST+'stickers.npz'); m=print_mat('vinyl','sheet.jpg',gloss=((BURST-12,.9),(BURST+2,.10),(RETURN+22,.10),(HOME+70,.9))); rim=simple('rim',(.90,.90,.885,1),.34); items=[]; rg=np.random.default_rng(5)
     for k in range(int(d['n'])):
         v=d[f'v{k}']; f=d[f'f{k}']; lo,hi=v.min(0),v.max(0); ce=(lo+hi)/2; C=Vector((ce[0]/10-8.8,12.5-ce[1]/10,0)); L=np.c_[(v[:,0]-ce[0])/10,(ce[1]-v[:,1])/10,np.zeros(len(v))].astype(np.float32)
         me=bpy.data.meshes.new(f's{k}'); me.from_pydata(L.tolist(),[],f.tolist()); uv=me.uv_layers.new(name='UVMap'); vi=np.empty(len(me.loops),np.int32); me.loops.foreach_get('vertex_index',vi); uv.data.foreach_set('uv',np.c_[v[vi,0]/176,1-v[vi,1]/250].ravel().astype(np.float32)); me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); me.materials.append(m); me.materials.append(rim)
@@ -275,9 +279,10 @@ def shotS(n=RENDER['S']):
         u=q['L'][:,:2]@dd; q['o']=dd*u.min(); q['U']=float(np.ptp(u)); q['uc']=float(-u.min()); q['R']=.42 if k==hero else .30; q['am']=math.radians(84 if k==hero else 66); q['r']=[rg.uniform(-1,1) for _ in range(3)]+[rg.uniform(.85,1.2)]
         q['t0'],q['t1']=(PEEL0,PEEL1) if k==hero else (BURST-3,BURST+.26*max(0.,q['far']-5)); q['tr']=RETURN+RSTEP*(11.5 if k==hero else rk[k]); q['w']=[rg.uniform(1.15,1.75),rg.uniform(1.3,1.9),rg.uniform(0,6.3),rg.uniform(0,6.3)]
     # where they hang after the burst: round the sheet, pushed apart until none covers another; the crest keeps its place on the left
-    B_=[]
+    LIFT=[.45,0,2.7,4.5,0,6.3,0,1.35,0,.9,5.4,0,3.15,5.4,0,3.15,3.15,4.5,0,3.15,3.15,0,0,1.8,0]   # how much higher each one flies, so that no two pass through each other (solved once, the check is that no pair meets)
+    B_=[]; HX=-18.4   # the blow carries the crest further out, ahead of the others: nobody has to fly through it
     for k,q in enumerate(items):
-        w_,h_=float(np.ptp(q['L'][:,0]))/2,float(np.ptp(q['L'][:,1]))/2; x,y=q['C'].x,q['C'].y; n_=math.hypot(x,y)+1e-6; x,y=(x*1.95+x/n_*6,y*.80+y/n_*2.7) if k!=hero else (-11.5,.95); B_.append([x+(0 if abs(x)>7 or k==hero else (4. if x>=0 else -4.)),y,w_+.35,h_+.30])
+        w_,h_=float(np.ptp(q['L'][:,0]))/2,float(np.ptp(q['L'][:,1]))/2; x,y=q['C'].x,q['C'].y; n_=math.hypot(x,y)+1e-6; x,y=(x*1.95+x/n_*6,y*.80+y/n_*2.7) if k!=hero else (HX,.95); B_.append([x+(0 if abs(x)>7 or k==hero else (4. if x>=0 else -4.)),y,w_+.35,h_+.30])
     B_=np.array(B_)
     for _ in range(900):
         mv=np.zeros((len(B_),2))
@@ -287,8 +292,8 @@ def shotS(n=RENDER['S']):
                 if ox>0 and oy>0:
                     if oy*1.5<ox: s_=.5*oy*(1 if dy_>=0 else -1); mv[a,1]+=s_; mv[b_,1]-=s_
                     else: s_=.5*ox*(1 if dx_>=0 else -1); mv[a,0]+=s_; mv[b_,0]-=s_
-            if a!=hero and abs(B_[a,0])<9.4+B_[a,2]: mv[a,0]+=.12*(1 if B_[a,0]>=0 else -1)   # clear of the sheet
-        mv[hero]=0; B_[:,:2]+=.5*mv; B_[:,0]=np.clip(B_[:,0],-21.5+B_[:,2],21.5-B_[:,2]); B_[:,1]=np.clip(B_[:,1],-11.9+B_[:,3],11.9-B_[:,3]); B_[hero,:2]=-11.5,.95
+            if a!=hero and abs(B_[a,0])<7.9+B_[a,2]: mv[a,0]+=.12*(1 if B_[a,0]>=0 else -1)   # clear of the sheet
+        mv[hero]=0; B_[:,:2]+=.5*mv; B_[:,0]=np.clip(B_[:,0],-21.5+B_[:,2],21.5-B_[:,2]); B_[:,1]=np.clip(B_[:,1],-11.9+B_[:,3],11.9-B_[:,3]); B_[hero,:2]=HX,.95
     for k,q in enumerate(items): q['hov']=Vector((B_[k,0],B_[k,1],2.+1.6*abs(q['r'][2])))
     def state(k,f):
         """-> peel progress 0..1 while on the liner, then seconds since it let go"""
@@ -333,13 +338,13 @@ def shotS(n=RENDER['S']):
             if k==hero:
                 # peeled off by hand, so it takes no part in the burst: it waits beside the sheet, feels the push, and starts to float and tilt as weightlessly as the others hang.
                 # From there it goes home exactly as they do, in the middle of the queue
-                h=ease(t/46,1.7); tb_=max(0.,f-BURST); e_=ease(tb_/52,1.5); n0=Vector((-1.,0,0)); push=.35*(1-math.exp(-tb_/9)); p=(C+dp).lerp(Vector((-11.15-push,.95,3.6)),h)+Vector((0,.22*math.sin(f/21.)*h,1.1*math.sin(math.pi*min(1,t/30))))
+                h=ease(t/46,1.7); tb_=max(0.,f-BURST); e_=ease(tb_/52,1.5); n0=Vector((-1.,0,0)); push=(-HX-11.15)*(1-math.exp(-tb_/7.5)); p=(C+dp).lerp(Vector((-11.15-push,.95,3.6)),h)+Vector((0,.22*math.sin(f/21.)*h,1.1*math.sin(math.pi*min(1,t/30))))
                 th=am*(1-ease(t/40,1.5)); qt=Q((n0.y,-n0.x,0),-5*e_)@Q((0,0,1),9*r1*e_+.10*r1*tb_)@Q((r2,1.,0),6*r3*e_+.12*r3*tb_)@Q(ax,th)
             else:
                 # thrown outwards from the empty place: the near edge first, a steep tilt that dies away, never so far that the back shows; then almost weightless
                 h=1-math.exp(-t/7.5); n_=q['rad']; dr=Vector((q['C'].x,q['C'].y,0)); n0=dr.normalized() if dr.length>.1 else Vector((1,0,0)); hump=lambda T_:t/T_*math.exp(1-t/T_); e,_l=hit(q,q['t1']); tl=13*e*min(1.,5.5/q['U'])   # it was hinged on its far edge
-                p=(C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])))+n_*.14*e).lerp(q['hov'],h)+n_*1.5*hump(4.)+Vector((0,0,2.4*hump(5.)))+Vector((n0.x*.030,n0.y*.014,.03*sp))*t
-                qt=Q((n0.y,-n0.x,0),-5*h)@Q((0,0,1),9*r1*h+.10*r1*t+34*r1*hump(4.5))@Q((r2,1.,0),6*r3*h+.12*r3*t)@Q((-n_.y,n_.x,0),tl*math.exp(-t/3)+(44+10*abs(r2))*hump(3.4))
+                p=(C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])))+n_*.14*e).lerp(q['hov'],h)+n_*1.5*hump(4.)+Vector((0,0,2.4*hump(5.)+LIFT[k]*hump(6.)))+Vector((n0.x*.030,n0.y*.014,.03*sp))*t
+                qt=Q((n0.y,-n0.x,0),-5*h)@Q((0,0,1),9*r1*h+.10*r1*t+34*r1*hump(4.5))@Q((r2,1.,0),6*r3*h+.12*r3*t)@Q((-n_.y,n_.x,0),tl*math.exp(-t/3)+(44+10*abs(r2))*min(1.,4.6/q['U'])**.7*hump(3.4))
             xy,tw,zz=home(q,f)
             if xy>0: p=Vector((lerp(p.x,C.x,xy),lerp(p.y,C.y,xy),lerp(p.z,C.z,zz)+1.4*math.sin(math.pi*xy)*(1-zz))); qt=qt.slerp(Quaternion() if qt.w>=0 else -Quaternion(),tw)
         return p,qt
