@@ -75,7 +75,7 @@ def shotB(n=B_LEN):
         elif f<=E0: pos,tg,fp,fs,fd=hermite(f); cam_key(c,f+1,pos,tg,fp*36/1920,fs,fd)
         else:
             q=ease((f-E0)/150,2.2); gl=30*(1-math.exp(-(f-E0)/30)); g0,g1=e0[0]+(e0[0]-e1[0])*gl,e0[1]+(e0[1]-e1[1])*gl; v0=g0-g1; ln=v0.length*(v1.length/v0.length)**q;   # the drift it arrives with dies away while the climb gathers speed
-            dr=v0.normalized().lerp(v1.normalized(),q).normalized(); tg=g1.lerp(T1,q); cam_key(c,f+1,tg+dr*ln,tg,lerp(1450*36/1920,50,q),lerp(7.,14.,q),ln,up=Vector((0,0,1)).lerp(Vector((0,1,0)),ease(q*1.25,1.5)))
+            dr=v0.normalized().lerp(v1.normalized(),q).normalized(); tg=g1.lerp(T1,q); cam_key(c,f+1,tg+dr*ln,tg,lerp(1450*36/1920,50,q),lerp(e0[3],14.,q),ln,up=Vector((0,0,1)).lerp(Vector((0,1,0)),ease(q*1.25,1.5)))
         P.key(f+1,U(f),(.4+.6*ease((f-LOCK)/16))*ease((f-LOCK)/8)*(1-ease((f-DAWN[0]-8)/44)) if f>=LOCK else 0.)
     # night to day
     D0,D1=DAWN
