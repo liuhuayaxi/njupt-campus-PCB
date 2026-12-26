@@ -59,9 +59,9 @@ def captions(c,f):
     o=TITLE
     if f<o: return
     t=THANKS if CREDITS else 9999; k=eio((f-o)/20); k2=eio((f-t+10)/26); # (the dark veil itself is laid on in veil(), in floating point, so that it shows no bands)
-    text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,t); text(c,'njupt-campus-PCB',X,632,108,'H',WHT,f,o+14,t); wd=F('H',108).measureText('njupt-campus-PCB'); e=eio((f-o-28)/26)*(1-k2)
+    text(c,'GitHub',X,500,92,'H',GOLD,f,o+10,t); text(c,'njupt-souvenirs',X,632,108,'H',WHT,f,o+14,t); wd=F('H',108).measureText('njupt-souvenirs'); e=eio((f-o-28)/26)*(1-k2)
     red=lambda w_,y: (c.drawRect(skia.Rect.MakeXYWH(X+3,y,w_,9),skia.Paint(AntiAlias=True,Color=skia.Color(*RED))),)
-    if f<t: text(c,'github.com/liuhuayaxi/njupt-campus-PCB',X+4,758,51,'M',(214,224,234),f,o+30,t)
+    if f<t: text(c,'github.com/liuhuayaxi/njupt-souvenirs',X+4,758,51,'M',(214,224,234),f,o+30,t)
     if not CREDITS or f<t-10:
         if e>0: red(wd*e,676)
         if 0<e<1: c.drawCircle(X+3+wd*e,680.5,13,skia.Paint(AntiAlias=True,Color=skia.Color(255,150,130),MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle,4)))
