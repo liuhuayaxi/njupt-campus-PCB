@@ -73,6 +73,8 @@ def shotB(n=B_LEN):
     for f in range(n):
         if f<LOCK: pos,d,L=pose_cam((180-LOCK+f)/180); cam_key(c,f+1,pos,pos+d*2.2,L,9.,2.2)
         elif f<=E0: pos,tg,fp,fs,fd=hermite(f); cam_key(c,f+1,pos,tg,fp*36/1920,fs,fd)
+        elif CLIMB:   # over the dormitories at a slant, round the campus while it stands on the board as a model, then up into the plan view
+            for f_ in ((f,f+.5) if f<n-1 else (f,)): v=CP.climb(f_); P_,T_=Vector(v[:3]),Vector(v[3:6]); q=ease((f_-E0)/34,1.6); cam_key(c,f_+1,P_,T_,v[6],lerp(e0[3],14.,q),lerp((e0[0]-e0[1]).length,(P_-T_).length,q))
         else:
             q=ease((f-E0)/150,2.2); gl=30*(1-math.exp(-(f-E0)/30)); g0,g1=e0[0]+(e0[0]-e1[0])*gl,e0[1]+(e0[1]-e1[1])*gl; v0=g0-g1; ln=v0.length*(v1.length/v0.length)**q;   # the drift it arrives with dies away while the climb gathers speed
             dr=v0.normalized().lerp(v1.normalized(),q).normalized(); tg=g1.lerp(T1,q); cam_key(c,f+1,tg+dr*ln,tg,lerp(1450*36/1920,50,q),lerp(e0[3],14.,q),ln,up=Vector((0,0,1)).lerp(Vector((0,1,0)),ease(q*1.25,1.5)))
@@ -231,6 +233,8 @@ def deskcam(c,f,n,z=4.6,d=33.5,dx=-3.7):
 def fall(f,a,b,h): x=max(0.,min(1.,(f-a)/(b-a))); return h*(1-x**1.7) if f>=a else h
 # ---- sticker sheet
 HOOK=None
+import campus as CP
+CLIMB=True   # False: the straight climb, without the model
 ST=BUILD+'stickers/'
 def print_mat(name,file,back=(.80,.79,.76,1),alpha=False,gloss=None):
     m=bpy.data.materials.new(name); n=N(nodes(m)); im=bpy.data.images.load(ST+file); t=n('ShaderNodeTexImage',image=im,interpolation='Cubic',extension='EXTEND')

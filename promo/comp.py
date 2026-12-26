@@ -129,6 +129,7 @@ def axes(p):
 def morph(k):
     """k: 0..179. gold traces draw themselves over the real campus, then the ground flips to the board tile by tile"""
     ph=grade(real('M6',k*159/179))
+    if k>=36: ph=opening(ph,k)
     if k<46: return ph
     p=POSE[0]+(POSE[1]-POSE[0])*k/180; d,r,u=axes(p); U=(xx-W/2)/p[6]; V=(H/2-yy)/p[6]; dz=d[2]+r[2]*U+u[2]*V; g=dz<-1e-3; t=np.where(g,(.08-p[2])/np.where(g,dz,-1),0); mx=p[0]+t*(d[0]+r[0]*U+u[0]*V); my=p[1]+t*(d[1]+r[1]*U+u[1]*V)
     q=np.array([[-BW/2,BH/2],[BW/2,BH/2],[BW/2,-BH/2],[-BW/2,-BH/2]]); cu,sk=GM(); hh,ww=cu.shape; uvx=((mx/BW+.5)*ww).astype(np.float32); uvy=((.5-my/BH)*hh).astype(np.float32); uvx[~g]=-9; uvy[~g]=-9
@@ -195,10 +196,57 @@ def reveal(im,clip,i,n):
     for e in (L,R):
         if 0<e<W: im=redline(im,e,1. if i<sum(PACE.get(clip,(IN,HOLD))[:2]) else 1.25)
     return im
+# ---- the campus as a model (campus.py), between the real clips and the board. A light runs out from where the change begins; what it has passed has changed
+import campus as CP
+def model(shot,f):
+    """-> picture in code values (or linear with alpha), where every point of it lies in the campus (m), and where there is nothing"""
+    i=int(round(f*2)); q=next((os.path.join(d,shot,'%04d'%i) for d in FRS if os.path.exists(os.path.join(d,shot,'%04dp.exr'%i))),None)
+    if q is None:
+        if '--strict' in sys.argv: raise FileNotFoundError(f'missing {shot} {i}')
+        return None
+    import OpenEXR
+    def part(p,n):
+        for t in OpenEXR.File(p).parts:
+            if t.name().endswith(n): c=t.channels; return (next(iter(c.values())).pixels if len(c)==1 else np.stack([next(v for k,v in c.items() if k.endswith(a)).pixels for a in('.X','.Y','.Z')],-1)).astype(np.float32)
+    P=part(q+'p.exr','Position'); no=(np.abs(P).sum(2)<1e-6).astype(np.float32); big=lambda a,m=cv2.INTER_LINEAR:a if a.shape[1]==PX else cv2.resize(a,(PX,PY),interpolation=m); im=part(q+'.exr','Combined') if os.path.exists(q+'.exr') else cv2.imread(q+'.png',cv2.IMREAD_UNCHANGED).astype(np.float32)
+    if im.shape[2]==3 and im.max()>256: im=im/257.
+    return big(im,cv2.INTER_CUBIC),big(P),big(no)>.5
+WARM=np.array([110,200,255],np.float32)
+def glow(o,g,near=.6):   # a line of light, screened on; it never darkens what is brighter than paper
+    s=cv2.resize(g.astype(np.float32),(W//2,H//2),interpolation=cv2.INTER_AREA); k=np.clip(cv2.resize(cv2.GaussianBlur(s,(0,0),2)+near*cv2.GaussianBlur(s,(0,0),13),(PX,PY))[...,None]*WARM/255,0,1); return o+np.maximum(255-o,0)*k+(60*k if HDR else 0)
+def sweep(a_,b_,F,w,soft,wd,fade): m=cv2.GaussianBlur(np.clip(.5+(F-w)/soft,0,1).astype(np.float32),(0,0),1.3*U)[...,None]; return glow(a_*(1-m)+b_*m,np.exp(-((F-w)/wd)**2)*fade)
+def opening(ph,k):   # the real campus turns into the model from the south gate on, while evening falls and the lamps come on
+    m=model('U',min(172.,k)); 
+    if m is None: return ph
+    im,P,no=m; w=np.hypot(P[...,0]-1.,(P[...,1]+60.)*.8)+np.maximum(P[...,2],0); w=np.where(no|(w>1900),np.hypot((xx/W-.5)*1500,(yy/H-.42)*1500)*1.25+1330,w); F=-30+1700*max(0.,(k-36)/42)**1.75; f=max(F,0); return sweep(ph,im,F,w,14+.05*f,7+.02*f,max(0.,min(1.,(2900-F)/700)))
+def grown(im,clip,i,k):   # the board turns into the model beside the red line, so that the real clip meets the same building
+    if clip=='R_gate' and i<=54:
+        m=model('V',i)
+        if m is None: return im
+        c,P,no=m; w=np.hypot((P[...,0]-1.)*.62,(P[...,1]-44.)*.55)+1.35*np.maximum(P[...,2],0); w=np.where(no|(w>90),np.maximum(26+np.hypot(xx/W-.49,(yy/H-.30)*.7)*70,20),w)
+        c=grade(np.clip(np.maximum(c,0)/255,0,1)**.92*np.array([1.03,1.02,1.],np.float32)*255); F=-3+88*max(0.,(i+2)/24)**1.6; f=max(F,0); return sweep(im,c,F,w,1.2+.03*f,.8+.02*f,max(0.,min(1.,(80-F)/25)))
+    if clip=='R_lib' and 19<=i<88:
+        m=model('W',k)
+        if m is None: return im
+        c,P,no=m; v,u=P[...,0]-23,397-P[...,1]; w=np.hypot(u*.92,v+13.)+2.3*np.maximum(P[...,2],0); z=1.055; T=np.float32([[z,0,916*(1-z)*U],[0,z,820*(1-z)*U]]); q=lambda a:cv2.warpAffine(a.astype(np.float32),T,(PX,PY),flags=cv2.INTER_CUBIC if a.ndim==3 else cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE); c,w,no=q(c),q(w),q(no)>.5
+        x=np.clip(np.maximum(c,0)/255,0,1); c=grade(np.where(no[...,None],x*np.array([1.05,.985,.90],np.float32),x**1.10*np.array([.90,.97,1.03],np.float32))*255); t=max(0.,min(1.2,(i-19)/46)); F=-6+175*t**1.7; f=max(F,0); sk=48+.105*np.hypot(xx-960,(yy-430)*1.15); w=np.where(no,sk,np.where(w>96,np.minimum(w,np.maximum(sk,60)),w)); hi=yy<440
+        return sweep(im,c,F,w,1.4+.02*f+np.where(hi,5.,0.),(1.+.013*f)*np.where(hi,.5,1.),max(0.,min(1.,(150-F)/50)))
+    return im
+def rise(b,k):   # out of the board, up as a lit model, back into the board
+    gold=np.clip((b[:,:,2]-b[:,:,0]-28)/60,0,1)*np.clip(b[:,:,2]/150,0,1); lift,F=CP.sand(k); E=CP.E; dim=1-.70*E((k-1088)/30)*(1-E((k-1162)/30)); m=model('X',k) if 1084.5<=k<=1188 else None; q=np.exp(-max(0,k-1187)/7) if k>=1184 else 0.
+    if m is not None:
+        S,P,no=m; a=np.clip(S[...,3],0,1); f=max(F,0); s=neutral(np.maximum(S[:,:,2::-1],0)*1.45/np.maximum(a,.02)[...,None]); w=np.hypot(P[...,0]-CP.START[0],P[...,1]-CP.START[1])+1.2*np.maximum(P[...,2],0); hid=(P[...,2]*CP.FIT[0]+lift<-.004)&~no; edge=(a>.5)&~hid; a=(a*np.clip(.5+(F-w)/(5+.012*f),0,1)*~hid).astype(np.float32); up=min(1.,lift/.3)
+        l=cv2.resize(a,(W//2,H//2),interpolation=cv2.INTER_AREA); sh=cv2.resize(cv2.GaussianBlur(np.roll(l,(11,9),(0,1)),(0,0),11),(PX,PY))[...,None]*up*.62; ha=cv2.resize(cv2.GaussianBlur(l,(0,0),28),(PX,PY))[...,None]*up*(1-dim); a=a[...,None]
+        b=b*dim*np.array([1+.12*(1-dim),1.,1-.08*(1-dim)],np.float32)*(1-sh*(1-a))+ha*np.array([40,58,84],np.float32)*(1-a); o=glow(b*(1-a)+s*a,np.exp(-((F-w)/(5+.018*f))**2)*edge*max(0.,min(1.,(1150-F)/250))); b=bloom(o,.55*(1-dim)/.7+.2)
+    else: b=b*dim
+    if q>.01: g=cv2.resize(gold,(W//2,H//2),interpolation=cv2.INTER_AREA); b=b+cv2.resize(cv2.GaussianBlur(g,(0,0),1.5)+.8*cv2.GaussianBlur(g,(0,0),11),(PX,PY))[...,None]*np.array([60,130,200],np.float32)*q   # it touches down: the gold lines flash once
+    return b
 def take(k):
-    im=bloom(load('B',k).astype(np.float32),.42)
+    b=load('B',k).astype(np.float32)
+    if CP.RUN[0]<=k<=1240: return rise(b,k)
+    im=bloom(b,.42)
     for nm,clip,b,n,_ in STOPS:
-        if 0<=k-b<n: im=reveal(im,clip,k-b,n)
+        if 0<=k-b<n: im=reveal(grown(im,clip,k-b,k),clip,k-b,n)
     return im
 def frame(f):
     for shot,a,b in SEG:

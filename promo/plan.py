@@ -12,7 +12,7 @@ STOPS=[('南大门','R_gate',190,84,(718,1650)),('图书馆','R_lib',410,128,(78
 SQUARE=640; ORB0,ORB1=596,800; DAWN=(736,824); LIFTOFF=1080   # the signal reaches the totem; the wide circle round it, during which day breaks; a flight east, close to two rows of dormitories; the climb from there back to the bare board
 DAYNAMES=[('新体育馆',598,600,.285,828,878,.165),('体育馆',690,545,.145,862,914,.165),('南三食堂',905,600,.145,910,968,.165),('桃苑',942,732,.162,964,1026,.150),('李苑',1042,660,.162,1026,1078,.150)]   # place names by day, one at a time: text, map pixel, height, in, out, size
 CLIPLEN=dict(R_gate=84,R_lib=98,R_totem=72)   # frames in each clip; a stop longer than its clip plays it slower
-IN,HOLD,OUT,BACK=13,22,15,19; PACE=dict(R_lib=(18,36,16,19)); LEAD=dict(P=54)   # LEAD: shot P is rendered from 54 frames before its cut, the crystal dissolves into it
+IN,HOLD,OUT,BACK=13,22,15,19; PACE=dict(R_lib=(18,54,16,19)); LEAD=dict(P=54)   # LEAD: shot P is rendered from 54 frames before its cut, the crystal dissolves into it
 def ease(x,p=3.): x=max(0.,min(1.,x)); return x**p/(x**p+(1-x)**p)
 def steps(j): return (916-.137*(j+1))/1920   # where the middle of the rainbow steps stands in frame j of the clip R_lib, as a fraction of the width
 def wipe(i,n,clip='',j=0):
