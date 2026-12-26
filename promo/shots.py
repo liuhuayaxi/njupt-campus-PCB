@@ -300,9 +300,11 @@ def shotS(n=RENDER['S']):
         q=items[k]
         if f>=q['tr']: return .24*max(0.,1-(f-q['tr'])/8)**1.5,0.   # back on the liner: the last corner is pressed flat
         if k==hero: return peel(f,q['t0'],q['t1']),max(0.,f-q['t1'])
-        e,lo=hit(q,f); return min(.44,lo+.20*e),max(0.,f-q['t1'])
+        e,lo=hit(q,f); g_,ph=trem(min(f,q['t1']),q['far']); return min(.44,lo+.20*e+.045*g_*(1+math.sin(ph+q['w'][2]*.25))*(f>PEEL1)),max(0.,f-q['t1'])
     def hit(q,f):   # -> how hard a ring is passing under this sticker just now, and how loose the ones before have left it
         u=[(a,f-w-q['far']/WSPEED) for w,a in WAVES]; return sum(a*math.exp(-(x/4.6)**2) for a,x in u),sum(.05*a*ease(x/9,1.5) for a,x in u)
+    def trem(f,far):   # -> how strong the fine tremor is at this distance from the empty place, and where it is in its swing
+        t=f-PEEL1-far/TSPEED; T_=BURST-PEEL1; x=np.clip(t/T_,0,1); return np.clip(t/5,0,1)*(.50+.50*x**1.4+.35*np.exp(-np.maximum(t,0)/7)),2*math.pi/30*(TREM[0]*t+(TREM[1]-TREM[0])*t*t/(2*T_))
     def pull(f):   # the sheet goes with the hand; when the crest lets go it springs back and rings down
         if f>=PEEL1: return math.exp(-(f-PEEL1)/6.)*math.cos(.30*(f-PEEL1))
         x=(f-PEEL0-4)/(PEEL1-PEEL0-4); return ease(x/.40,1.5)*(.70+.30*ease((x-.45)/.55,1.5)) if x>0 else 0.
@@ -312,6 +314,7 @@ def shotS(n=RENDER['S']):
         for w,a in WAVES:
             t=f-w
             if 0<t<44: s=r_-WSPEED*t; z=z+a*.80*(np.exp(-(s/3.0)**2)-.40*np.exp(-((s+5.0)/3.6)**2))*np.minimum(1.,.45+r_/5)*np.exp(-r_/34)*min(1.,t/4.)
+        if PEEL1<f<BURST+6: g_,ph=trem(min(f,BURST),r_); z=z+.055*g_*np.sin(ph+(f-min(f,BURST))*2.)*math.exp(-max(0.,f-BURST)/2)
         b=ease((f-287)/13,2.) if f<=BURST else math.exp(-(f-BURST)/3.5); return z+(1.0*b*np.exp(-r2/(2*(3.2+7*b)**2)) if b>.002 else 0.)
     bend_at=lambda f:1-.75*ease(f/84,1.4)
     def home(q,f): x=max(0.,min(1.,1-(q['tr']-f)/RFLY)); return ease(x,1.9),ease(x,1.7),x**3.2   # sideways, turning, and last the slap onto the paper
@@ -332,7 +335,7 @@ def shotS(n=RENDER['S']):
         q=items[k]; y,t=state(k,f); C=q['C']+Vector((0,0,.012)); r1,r2,r3,sp=q['r']
         if t<=0:
             p=C; qt=Q((0,0,1),0)
-            if k!=hero and SHAKE0<f<=q['t1']: e,lo=hit(q,f); n_=q['rad']; wa,wb,pa,pb=q['w']; tl=13*e*min(1.,5.5/q['U']); p=C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])))+n_*.14*e+Vector((math.sin(wb*f+pa),math.sin(wa*f+pb),0))*.04*lo; qt=Q((-n_.y,n_.x,0),tl)@Q((0,0,1),(3.5*r1*e+3.*lo*math.sin(wa*f+pa)))
+            if k!=hero and SHAKE0<f<=q['t1']: e,lo=hit(q,f); n_=q['rad']; wa,wb,pa,pb=q['w']; tl=13*e*min(1.,5.5/q['U']); p=C+Vector((0,0,.40*e+math.sin(math.radians(tl))*(q['U']-q['uc'])))+n_*.14*e; g_,ph=trem(f,q['far']); s1,s2=math.sin(ph+pa*.25),math.sin(ph*.93+pb); p=p+Vector((-n_.y*.065*s2+n_.x*.035*s1,n_.x*.065*s2+n_.y*.035*s1,.050*(1+s1)))*g_; qt=Q((-n_.y,n_.x,0),tl+1.5*g_*s1)@Q((n_.x,n_.y,0),1.1*g_*s2)@Q((0,0,1),3.5*r1*e+1.5*g_*math.sin(ph*1.07+pb))
         else:
             dp,ax=off(q); am=math.degrees(q['am']); dp=dp+Vector((0,0,TENT*(1-ease(t/18,1.5)))) if k==hero else dp
             if k==hero:
@@ -352,7 +355,7 @@ def shotS(n=RENDER['S']):
         a=eout(f/84,2.4);  pl=pull(f); th_=sum(a*math.exp(-(f-w)/6)*math.sin(.45*(f-w)) for w,a in WAVES if f>w); key(root,'location',(-.22*pl,-.60*pl+.16*th_,-.11*pl),f+1); key(root,'rotation_quaternion',R0@Q((0,1,0),1.5*pl)@Q((1,0,0),-.9*pl+.18*th_)@Q((0,0,1),.35*pl),f+1)   # dragged towards the hand; a jolt with every ring
         kb.value=bend_at(f); kb.keyframe_insert('value',frame=f+1); tb=max(0,f-BURST); bk_=1-ease((f-RETURN+30)/28,1.8); key(blank,'location',(0,-.0009*tb*tb*bk_,(-11*(1-math.exp(-tb/9))-.05*tb)*bk_),f+1)
         for k,q in enumerate(items):
-            o=q['obj']; ks=[(f,f)]
+            o=q['obj']; ks=[(f,f)]+([(f+.5,f+.5)] if k!=hero and SHAKE0<=f<BURST+3 else [])   # the tremor is fast: a key for every picture at sixty a second
             if k==hero and f<=q['t1']<f+1:   # it comes off between these two keys: a clean step, placed where no shutter is open, at 30 or at 60 pictures a second
                 m_=f+(.5 if '--sub' not in sys.argv else .25 if q['t1']<f+.5 else .75); ks+=[(m_-.09,min(m_-.09,q['t1'])),(m_+.09,max(m_+.09,q['t1']+.001))]
             for at_,t_ in ks: p,qt=pose(k,t_); key(o,'location',p,at_+1); key(o,'rotation_quaternion',qt,at_+1)

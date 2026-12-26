@@ -27,7 +27,9 @@ def wipe(i,n,clip='',j=0):
 PEEL0,PEEL1=144,240; SHAKE0,BURST=240,300
 # pulling the crest off is what sets the others loose. The sheet is dragged along, snaps back when the last corner lets go, and from the empty place rings run out over the paper,
 # soft swells, each a little stronger than the one before; then the stickers let go, the nearest first. frame, strength
-WAVES=((240,.26),(260,.34),(280,.44)); WSPEED=1.05   # units of the sheet (10 mm) a ring runs in a frame
+WAVES=((240,.24),(260,.28),(280,.34)); WSPEED=1.05   # units of the sheet (10 mm) a ring runs in a frame
+# and all the while everything that is still stuck trembles, finely and fast, faster towards the end: TREM from, to (times a second)
+TREM=(5.5,9.5); TSPEED=1.9   # the tremor too runs outwards from the empty place
 # after the burst every sticker flies back, the crest among them: when each lands on its own spot (rank in the queue)
 RETURN,RSTEP,RFLY=358,.70,25; HOME=352   # HOME: the camera sets off towards the crest
 # stands (shot P): frames at which the three boards land, and the frame of the left stand clicks home; the turn; the move onto the library card
