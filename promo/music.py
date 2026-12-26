@@ -52,7 +52,7 @@ n_=int((BURST-SHAKE0)/30*SR); t=np.arange(n_)/SR; u=t/t[-1]; grow=u**1.7; loud=n
 for k in range(7):
     y=np.zeros((n_,2)); at_=0
     while at_<n_-600: a=int(rng.integers(0,len(loud)-SR)); m_=int(rng.uniform(.09,.26)*SR); m_=min(m_,n_-at_); (loud[a+m_//2]>.012) and y.__setitem__(slice(at_,at_+m_),rec['paper'][a:a+m_]/(np.abs(rec['paper'][a:a+m_]).max()+1e-6)*np.sin(np.pi*np.linspace(0,1,m_))[:,None]**.5); at_+=int(m_*.8) if loud[min(a+m_//2,len(loud)-1)]>.012 else 0
-    d_=.02+.09*k/6; ring=sum(a**2*np.where(t>(w-SHAKE0)/30+d_,1,0)*np.exp(-np.maximum(0,t-(w-SHAKE0)/30-d_)*(6.5-.4*k)) for w,a in WAVES); add(y*(ring*(.75+.25*np.sin(2*np.pi*np.cumsum(13*rng.uniform(.8,1.25)*np.ones(n_))/SR)))[:,None],fr(S0+SHAKE0),.21)
+    d_=.02+.09*k/6; ring=sum(a**2*np.where(t>(w-SHAKE0)/30+d_,1,0)*np.exp(-np.maximum(0,t-(w-SHAKE0)/30-d_)*(6.5-.4*k)) for w,a in WAVES); add(y*(ring*(.75+.25*np.sin(2*np.pi*np.cumsum(13*rng.uniform(.8,1.25)*np.ones(n_))/SR)))[:,None],fr(S0+SHAKE0),.55)
 for w,a in WAVES:   # every ring: the sheet jolts, the paper cracks after it
     q=fr(S0+w); u=T(.40); add(np.sin(2*np.pi*(58*u+2.2*(1-np.exp(-20*u))))*np.exp(-u*11),q,.26*a); add(slot('page',.42+.13*a,.42,.003,.22,1.25),q,.24*a)
 b_=fr(S0+BURST); u=T(.5); add(np.tanh(flt(rng.normal(size=(len(u),2)),'band',[90,1400],1)*np.exp(-u*14)[:,None]*2.),b_,.20); add(slot('crumple',.30,.55,.002,.2,1.05),b_-.01,.70); add(slot('page',.40,1.2,.004,.6,1.25),b_+.02,.62); add(slot('page',.55,1.0,.004,.6,1.5),b_+.05,.50)
