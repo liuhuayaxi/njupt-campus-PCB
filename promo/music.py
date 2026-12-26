@@ -140,7 +140,7 @@ def click(t_,g=1.,lo=190,pan=0.):
 for k in range(46): q=k/46; click(fr(s0+104)+2.3*q+.02*rng.random(),.16*(1-.5*q),150+130*rng.random(),.8*np.sin(k*1.9))   # components seating on their pads
 add('fx',noise_sweep(3.,260,7000,.95),fr(s0+90),.7); add('fx',noise_sweep(2.8,4200,260,.2,.8),fr(300)+.1,.5)
 def pop(t_,g,f=420,pan=0.): u=T(.14); add('fx',np.sin(2*np.pi*np.cumsum(f+1300*(u/.14))/SR)*np.exp(-u*26),t_,g,pan)
-for k,f_ in enumerate((164,OVER[0]-14,STOPS[1][2]-22,ORB0+34)): add('lead',bell(76+[0,3,5,7][k],1.6),fr(bf(f_)),.20,.2)
+for k,f_ in enumerate((STOPS[0][2]-44,OVER[0]-14,STOPS[1][2]-36,ORB0+34)): add('lead',bell(76+[0,3,5,7][k],1.6),fr(bf(f_)),.20,.2)
 for k,f_ in enumerate([d[4] for d in DAYNAMES]): pop(fr(bf(f_)),.20,420+50*k)
 for a,b,g in((276,334,.55),(364,410,.45),(538,606,.50),(606,740,.34),(728,840,.62),(836,920,.36),(912,996,.42)): add('fx',noise_sweep(fr(b-a),300,3200,.5,.8),fr(bf(a)),g)
 for k in range(60): q=k/60; click(fr(bf(LIFTOFF+80))+2.*q,.10,230-90*q,.8*np.sin(k*2.3))

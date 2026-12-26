@@ -100,7 +100,7 @@ def shotB(n=B_LEN):
         return o
     def at(cl,which,sx,sy,D):   # world point that lands on a given screen position from a solved pose
         a,z,fp,_=SP[cl]; p=(a,z)[which]; d=ray(p); rr=d.cross(Vector((0,0,1))).normalized(); u=rr.cross(d); return Vector(p[:3])+(d+rr*((sx-960)/fp)+u*((540-sy)/fp))*D
-    b=[s[2] for s in STOPS]; name('南大门',.062,at('R_gate',0,960,150,.50),90,lit,b[0]-26,b[0]+50); name('教学楼',.125,at('R_teach',0,1360,330,.62),62,lit,OVER[0]-14,OVER[1]-8); name('图书馆',.062,at('R_lib',0,955,372,.50),90,lit,b[1]-22,b[1]+72);   # each name on the first approach only: it goes while the real place covers the picture
+    b=[s[2] for s in STOPS]; name('南大门',.062,at('R_gate',0,960,150,.50),90,lit,b[0]-44,b[0]-3); name('教学楼',.125,at('R_teach',0,1360,330,.62),62,lit,OVER[0]-14,OVER[1]-8); name('图书馆',.062,at('R_lib',0,955,372,.50),90,lit,b[1]-36,b[1]-3);   # each name on the first approach only: it has gone before the red line reaches it
     sq=name('战邮广场',.185,(t.x,t.y,.462),90,lit,ORB0+34,DAWN[0]-4)
     for f in range(ORB0,DAWN[0]+12,2): q=hermite(f)[0]; key(sq,'rotation_euler',Euler((math.radians(84),0,math.atan2(q.y-t.y,q.x-t.x)+math.pi/2)),f+1)   # it keeps facing us as we go round
     for s,x,y,z,f0,f1,sz in DAYNAMES:   # by day: one or two at a time, over the building they belong to, always square to the lens
