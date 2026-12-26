@@ -1,8 +1,19 @@
-# 南邮仙林校园浮雕、纪念 PCB 与 3D 打印展示架
+# 南邮仙林校园文创
 
-这里收录了南京邮电大学仙林校区战邮广场图腾柱的 3D 模型、四款以校园地标为主题的纪念 PCB，以及配套的三款 3D 打印极简桌面展示架。
+![校园文创全家福：贴纸、图腾柱模型、内雕水晶、四款纪念 PCB 与三款展示架、校园纪念章](previews/family.jpg)
 
-[在 Releases 下载完整工程](https://github.com/liuhuayaxi/njupt-campus-PCB/releases/latest) · [战邮图腾柱 3D 模型](#战邮图腾柱-3d-模型) · [纪念 PCB](#纪念-pcb) · [3D 打印极简展示架](#3d-打印极简展示架)
+以南京邮电大学仙林校区为主题的一套校园纪念品，设计文件都在这里，可以自己打印、制板，或交给厂家制作。上图为渲染图。
+
+| 纪念品 | 有什么 |
+| --- | --- |
+| [战邮图腾柱 3D 模型](#战邮图腾柱-3d-模型) | 按公开资料复原，可编辑，也可直接 3D 打印 |
+| [纪念 PCB](#纪念-pcb) | 四款：图腾柱、图书馆、南大门、三好亭，正面是仙林校区地图 |
+| [3D 打印极简展示架](#3d-打印极简展示架) | 三款桌面支架，横放竖放都行，免螺丝 |
+| [内雕水晶方块](#内雕水晶方块) | 10 cm 玻璃方块，里面是缩小的图腾柱 |
+| [贴纸](#贴纸) | 两套 B5 贴纸，各 25 枚 |
+| [校园纪念章](#校园纪念章) | 通体金色，镜面底配磨砂浮雕 |
+
+[在 Releases 下载完整工程](../../releases/latest)
 
 ## 战邮图腾柱 3D 模型
 
@@ -56,7 +67,7 @@
 
 **制板**：按款式单独上传对应的 Gerber ZIP。原制板包的背面方向已经核对，内容保持不变，无需再镜像。下单前请在板厂预览中复核底面文字和挂孔位置。
 
-这是装饰性裸板设计，正面的焊盘和封装用于表现校园地图。核对图由工程和 Gerber 文件分别渲染。新版尚未在嘉立创EDA客户端完成 3D 复核和完整 DRC，也未实物打样。PCB 底稿署名：CY。
+这是装饰性裸板设计，正面的焊盘和封装用于表现校园地图。核对图由工程和 Gerber 文件分别渲染。新版尚未在嘉立创EDA客户端完成 3D 复核和完整 DRC，也未实物打样。PCB 原创设计，底稿署名：SuniShi。
 
 ## 3D 打印极简展示架
 
@@ -93,6 +104,40 @@
 - **源工程与参数脚本**：[minimal-stands.blend](stands/minimal-stands.blend)（Blender 5.2）、[stand.py](stands/stand.py)（依赖 `numpy` 与 `manifold3d 4.x`，可调整板厚与 `PCB_SLOT` 重建 STL）
 
 > 提示：所有 3MF 均已通过 Bambu Studio 2.9 无支撑试切片与闭合/装配检查，但尚未实机打样；首次打印建议先打一只双轨支脚测试板厚松紧。
+
+## 内雕水晶方块
+
+![战邮图腾柱内雕水晶渲染](previews/crystal.jpg)
+
+图腾柱缩到 80 mm 高，内雕在 100 mm 见方的玻璃里。提供 [缩小版 STL](crystal/totem-in-cube.stl)、[DXF 点云](crystal/totem-points.dxf) 和 [通用 G-code](crystal/totem-engrave.gcode)，坐标系和上机前要核对的参数见 [crystal/README.md](crystal/README.md)。尚未上机打样。
+
+## 贴纸
+
+两套 ISO B5（176 × 250 mm）贴纸，各 25 枚，图案有校名、校门、图书馆、三好亭、战邮图腾柱等。
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="previews/stickers-campus.png" alt="校园版贴纸预览" />
+      <br /><sub>校园版</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="previews/stickers-college.png" alt="电光柔院版贴纸预览" />
+      <br /><sub>电光柔院版</sub>
+    </td>
+  </tr>
+</table>
+
+| 款式 | 净版（交付印刷） | 手剪版（带裁切线） |
+| --- | --- | --- |
+| 校园版 | [campus-b5-print.pdf](stickers/campus-b5-print.pdf) | [campus-b5-handcut.pdf](stickers/campus-b5-handcut.pdf) |
+| 电光柔院版 | [college-b5-print.pdf](stickers/college-b5-print.pdf) | [college-b5-handcut.pdf](stickers/college-b5-handcut.pdf) |
+
+## 校园纪念章
+
+![校园纪念章正反面渲染](previews/coin.jpg)
+
+通体金色，不上色，靠镜面底和磨砂浮雕区分图案。制版稿为单色矢量图，黑色为凸起的磨砂浮雕，白色为镜面底：[正面](coin/front.svg) · [反面](coin/back.svg)。图稿由 [design.py](coin/design.py) 生成。尚未打样，最细线条能否做出以厂家工艺为准。
 
 ## 参考资料
 
